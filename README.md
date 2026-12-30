@@ -8,7 +8,7 @@ A free tournament bracket overlay for OBS, made by a school esports coach for sc
 - Windows, OBS Studio. Runs on your own PC only (127.0.0.1, port 8094).
 
 ## Download and run
-1. Go to **Releases** (right side of this page) and download **Bracket Tool.zip**. It includes `node.exe`, so there is nothing to install.
+1. Go to **Releases** (right side of this page) and download **Bracket_Tool.zip**. It includes `node.exe`, so there is nothing to install.
 2. Right-click the zip → Properties → tick **Unblock** → OK, then Extract All.
 3. Double-click **Open Bracket Tool.bat**. If Windows says "Windows protected your PC", click More info → Run anyway.
 4. In OBS add a **Browser** source: `http://127.0.0.1:8094/overlay`, width 1920, height 1080.
