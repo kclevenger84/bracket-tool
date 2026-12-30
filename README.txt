@@ -11,11 +11,13 @@ QUICK START
      protected your PC": click More info -> Run anyway (it's a plain
      script, the black window is the tool running).
   3. In OBS add a Browser source: http://127.0.0.1:8094/overlay, 1920 x 1080.
-  The full steps are under SETUP ON A NEW COMPUTER below.
+  4. Make your first bracket: see YOUR FIRST BRACKET below.
+  The full setup steps are under SETUP ON A NEW COMPUTER.
 
 
-One tool for showing a tournament bracket in OBS, controlled from a dock
-inside OBS or from a window of its own (Open Bracket Tool.bat). The bracket
+One tool for showing a tournament bracket in OBS. You run it from its
+controls: a window of their own (Open Bracket Tool.bat) or a dock inside
+OBS. This guide calls the controls "the dock" either way. The bracket
 can come from two places, picked at the top of the dock:
 
   Manual bracket        You type the teams and click the scores yourself.
@@ -29,11 +31,10 @@ can come from two places, picked at the top of the dock:
                         10 seconds. Any size of single or double elimination
                         bracket. No account or API key needed.
 
-The EsportsDash app is not needed for the bracket any more: the overlay
-page comes straight from this tool, and its colors, message and corner
-logo are set in the dock (Options -> Look of the overlay). If you still use
-EsportsDash for other scenes (scoreboard, heroes, maps), the bracket can
-keep taking its colors from there while it runs.
+Nothing else is needed: no other app, account or internet connection
+(only start.gg / Challonge brackets need the internet). The colors,
+message and corner logo are set in the dock (Options -> Look of the
+overlay).
 
 If start.gg or Challonge is wrong or behind, any match can be overridden by
 hand in the dock.
@@ -59,8 +60,7 @@ WHAT'S IN THIS FOLDER
 
 SETUP ON A NEW COMPUTER (one time)
 ----------------------------------
-1. Install OBS. (The EsportsDash app is only needed if you use it for
-   other scenes.)
+1. Install OBS Studio (https://obsproject.com) if it isn't on the PC yet.
 
 2. Give the tool Node.js. The download from the Releases page already
    has node.exe in the folder: skip this step. Otherwise pick ONE of these:
@@ -81,12 +81,12 @@ SETUP ON A NEW COMPUTER (one time)
 
    If node.exe is in the folder it is used; otherwise the installed one.
 
-3. Copy this whole "Bracket Tool" folder to the computer. Anywhere is fine,
-   for example the Desktop. Start it once (Start Bracket Tool.bat) for the
-   next steps.
+3. Keep the unzipped "Bracket Tool" folder somewhere it can stay, for
+   example Documents or the Desktop (not inside the zip itself). To use it
+   on another PC, copy the whole folder. Start it once (Open Bracket
+   Tool.bat) for the next steps.
 
-4. In OBS, add the bracket as a browser source (or change the existing
-   "HTML Bracket" source: right-click it -> Properties):
+4. In OBS, add the bracket as a browser source:
      - Sources -> + -> Browser, name it "Bracket"
      - Local file:  UNCHECKED
      - URL:         http://127.0.0.1:8094/overlay
@@ -98,25 +98,15 @@ SETUP ON A NEW COMPUTER (one time)
      ?manual=2   always manual bracket 2
      ?slot=3     always start.gg / Challonge slot 3
 
-   Keeping the old safety net (only with the EsportsDash app): copy
-   overlay\bracket-tool.html into
-     %APPDATA%\esportsdashboard\uploads\overlays\esportsdash.default\html
-   and use the URL
-     http://localhost:8081/overlays/esportsdash.default/html/bracket-tool.html
-   instead. Then the app's own bracket shows while this tool is closed.
-   Copy the page again after every new version.
-
-5. In OBS, add the dock:
+5. Only if you want the controls inside OBS (most people can skip this and
+   use Open Bracket Tool.bat). In OBS, add the dock:
      - Top menu: Docks -> Custom Browser Docks...
      - Dock Name: Bracket Tool
      - URL:       http://127.0.0.1:8094/
      - Click Apply, then Close. Drag the dock wherever you want it.
-   (Or skip the dock and use Open Bracket Tool.bat.)
 
 6. In the dock, open Options -> Look of the overlay and set your colors,
-   message and corner logo (see LOOK OF THE OVERLAY below). Coming from
-   EsportsDash? Start the app once and click "Copy the look from
-   EsportsDash".
+   message and corner logo (see LOOK OF THE OVERLAY below).
 
 EVERY STREAM
 ------------
@@ -124,32 +114,36 @@ EVERY STREAM
    you use the OBS dock). Leave the black window open while streaming.
    Closing it stops the tool, and the bracket disappears from OBS.
 2. Open OBS.
-3. Only if the Look is set to "From EsportsDash while it's running": start
-   the EsportsDash app too.
 
 If the dock says "Server not running", do step 1. The dock reconnects by
 itself within a few seconds. If the bracket in OBS stays empty after the
-tool is started, right-click the source -> Refresh.
+tool is started, click the source in OBS and press Refresh (or
+right-click it -> Refresh).
+
+
+YOUR FIRST BRACKET
+------------------
+1. In the dock, click "Manual bracket" at the top (the green button is
+   what's on screen).
+2. Settings tab: type the number of teams and press Enter, pick the
+   bracket type, type the title (for example "Spring Playoffs") and pick
+   the match lengths (best of 1 / 3 / 5 / 7).
+3. Teams tab: type the schools in SEED order (seed 1 = the best team; the
+   tool works out who plays whom). Or click "Paste a team list...", paste
+   the names one per line and click "Fill teams". Logos are optional: pick
+   one or click Upload.
+4. Matches tab: each time a team wins a game, press + on that team's row. When it
+   has won the series it moves on by itself. Pressed the wrong one? Press -.
+5. OBS shows each change within a few seconds.
+Using start.gg or Challonge instead? Click "start.gg / Challonge" at the
+top of the dock, paste the bracket link on the Bracket tab and click Load
+(see START.GG / CHALLONGE below).
 
 
 LOOK OF THE OVERLAY
 -------------------
 Options button (top right of the dock) -> Look of the overlay.
 
-  Colors, message and corner logo
-    "Always the ones below"            (the default) EsportsDash is never
-                                        used, even when it's running.
-    "From EsportsDash while it's       While the EsportsDash app is open,
-     running, otherwise the ones        its colors, message and logo are
-     below"                             used, as before; when it isn't, the
-                                        ones set here.
-  Copy the look from EsportsDash
-                     With the EsportsDash app running, one click copies its
-                     six colors, message and corner logo into the settings
-                     below (the logo is saved in the logos folder as
-                     "EsportsDash ....png") and picks "Always the ones
-                     below". After that the app isn't needed for the look.
-                     Click it again if you change the look in the app.
   The six colors     Match card, team names, accent (winner bar and the
                      lines between matches), score box, title and round
                      names, and the message. Changes show on the overlay
@@ -160,6 +154,8 @@ Options button (top right of the dock) -> Look of the overlay.
                      It sits in the bottom right corner of the overlay.
 
 The look is the same for every bracket and every overlay source.
+(Two more settings on that page are only for EsportsDash users: see IF
+YOU ALSO USE ESPORTSDASH near the end.)
 
 
 OWN WINDOW
@@ -176,9 +172,9 @@ it to a second monitor or make it full screen.
     losers bracket underneath. Scroll sideways if a big bracket doesn't fit.
   - Without Edge, the controls open in the normal browser instead.
   - Another way: in any browser on this PC, go to http://127.0.0.1:8094/
-  - Only one Bracket Tool can run at a time (port 8094). If an older
-    version is already running, the window shows that version's controls:
-    close its black window first.
+  - Only one Bracket Tool can run at a time (port 8094). If another copy
+    is already running, the window shows that copy's controls: close its
+    black window first.
 
 Everything is remembered between streams: the source you picked, every
 manual bracket with its teams and scores, and the bracket links.
@@ -300,9 +296,6 @@ Teams tab
         logo; pick those by hand afterwards.
     If matches already have scores and the size stays the same, you are
     asked whether to reset the scores too.
-
-  This is different from Bracket Tool and Bracket Controller v2, where
-  teams 1 & 2 played each other in the first round.
 
 Matches tab
   - Use + and - to change scores.
@@ -529,13 +522,41 @@ and why. Changes made with a Stream Deck show up in the dock within a few
 seconds.
 
 
-THE SAFETY NET (TOOL NOT RUNNING) - OPTIONAL, NEEDS ESPORTSDASH
----------------------------------------------------------------
+IF YOU ALSO USE ESPORTSDASH (OPTIONAL)
+--------------------------------------
+Skip this section if you don't use the EsportsDash app: the Bracket Tool
+doesn't need it.
+
+Look of the overlay (Options -> Look of the overlay)
+  Colors, message and corner logo
+    "Always the ones below"            (the default) EsportsDash is never
+                                        used, even when it's running.
+    "From EsportsDash while it's       While the EsportsDash app is open,
+     running, otherwise the ones        its colors, message and logo are
+     below"                             used, as before; when it isn't, the
+                                        ones set here.
+  Copy the look from EsportsDash
+                     With the EsportsDash app running, one click copies its
+                     six colors, message and corner logo into the settings
+                     below (the logo is saved in the logos folder as
+                     "EsportsDash ....png") and picks "Always the ones
+                     below". After that the app isn't needed for the look.
+                     Click it again if you change the look in the app.
+
+Keeping the bracket page inside the EsportsDash app (instead of setup step 4)
+   Copy overlay\bracket-tool.html into
+     %APPDATA%\esportsdashboard\uploads\overlays\esportsdash.default\html
+   and use the URL
+     http://localhost:8081/overlays/esportsdash.default/html/bracket-tool.html
+   instead. Then the app's own bracket shows while this tool is closed.
+   Copy the page again after every new version.
+
+The safety net (tool not running)
 With the normal setup (OBS loads http://127.0.0.1:8094/overlay) there is
 no safety net: if the tool is closed, the bracket source is empty.
 
 Only if you keep the overlay page inside the EsportsDash app ("Keeping the
-old safety net" under Setup step 4): if the Bracket Tool isn't running,
+bracket page inside the EsportsDash app" above): if the Bracket Tool isn't running,
 the overlay shows the EsportsDash app's own bracket within a few seconds:
 8 teams, single elimination, with the 3rd place match filled from the
 semifinal losers. When the tool is started again the overlay switches back
@@ -551,24 +572,22 @@ by itself.
     one while the tool is down, including sources with ?slot=NUMBER or
     ?manual=NUMBER.
 
-
-TROUBLESHOOTING
----------------
 Overlay shows the wrong bracket (8 teams you didn't enter)
   - That's the safety net (only with the page kept in EsportsDash): the
     tool isn't running. Start it (Every stream, step 1).
 
+
+TROUBLESHOOTING
+---------------
 Dock shows a red line "OBS is showing an older overlay page"
-  - A browser source in OBS still loads the overlay page of an older
-    version (usually the copy inside the EsportsDash app), which doesn't
-    get the Look settings. Change that source's URL to
+  - A browser source in OBS loads an old copy of the overlay page (from an
+    older Bracket Tool, or a copy kept inside the EsportsDash app), which
+    doesn't get the Look settings. Change that source's URL to
     http://127.0.0.1:8094/overlay (Setup step 4) and click "Refresh cache
-    of current page". If you keep the page in EsportsDash on purpose, copy
-    this version's overlay\bracket-tool.html there again instead. The red
-    line goes away within 15 seconds once no old page is asking any more.
+    of current page". The red line goes away within 15 seconds.
 
 Champion banner doesn't come up
-  - Check the red line above first.
+  - Check the "older overlay page" red line above first.
   - The bracket on screen has to be finished (see CHAMPION BANNER).
 
 Overlay is empty
@@ -600,9 +619,9 @@ Black window says "Node.js was not found"
     then start it again.
 
 Colors, message or corner logo aren't the ones set in the dock
-  - Options -> Look of the overlay: with "From EsportsDash while it's
-    running", the EsportsDash app's look wins while the app is open.
-    Pick "Always the ones below" (the default) to use the dock's.
+  - Only with EsportsDash: in Options -> Look of the overlay, "From
+    EsportsDash while it's running" lets the app's look win while it is
+    open. Pick "Always the ones below" (the default) to use the dock's.
   - Check for the red "older overlay page" line above.
 
 
