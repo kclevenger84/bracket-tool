@@ -1,0 +1,1606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bracket Tool</title>
+  <style>
+    :root {
+      --bg: #16181d;
+      --panel: #20232a;
+      --panel2: #2a2e37;
+      --text: #e8eaed;
+      --muted: #9aa0a6;
+      --accent: #8cba11;
+      --danger: #e5534b;
+      --warn: #e0a526;
+      --border: #383c46;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.4 "Segoe UI", system-ui, sans-serif;
+    }
+    header {
+      position: sticky; top: 0; z-index: 5;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 10px 0;
+    }
+    .topline { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    h1 { font-size: 15px; margin: 0; }
+    #status { font-size: 12px; color: var(--muted); white-space: nowrap; }
+    #status.err { color: var(--danger); font-weight: 600; }
+
+    /* Where the bracket comes from */
+    .source { display: flex; margin-top: 8px; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+    .source button {
+      flex: 1; background: var(--panel); border: 0; color: var(--muted);
+      padding: 6px 4px; font: inherit; font-weight: 600; cursor: pointer;
+    }
+    .source button + button { border-left: 1px solid var(--border); }
+    .source button.active { background: var(--accent); color: #10130a; }
+
+    /* Which manual bracket is open */
+    /* the list gets its own line, the buttons go underneath, so a narrow dock doesn't overflow */
+    .picker { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; min-width: 0; }
+    .picker select, .line.wrap select { flex: 1 1 100%; min-width: 0; }
+    .line.wrap { flex-wrap: wrap; }
+
+    nav { display: flex; gap: 4px; margin-top: 6px; }
+    nav button {
+      flex: 1; background: none; border: 0; color: var(--muted);
+      padding: 8px 4px; font: inherit; font-weight: 600; cursor: pointer;
+      border-bottom: 3px solid transparent;
+    }
+    nav button.active { color: var(--text); border-bottom-color: var(--accent); }
+    main { padding: 10px; max-width: 720px; margin: 0 auto; }
+    section { display: none; }
+    section.active { display: block; }
+
+    .round-title {
+      font-size: 12px; text-transform: uppercase; letter-spacing: .06em;
+      color: var(--muted); margin: 14px 0 6px; display: flex; justify-content: space-between;
+    }
+    .round-title:first-child { margin-top: 0; }
+    .match {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 6px; margin-bottom: 8px; overflow: hidden;
+    }
+    .match.skipped { opacity: .5; }
+    .match.overridden { border-color: var(--warn); }
+    .match-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 12px;
+      color: var(--muted); padding: 4px 8px; background: var(--panel2);
+    }
+    .match-head .done { color: var(--accent); font-weight: 600; }
+    .match-head .flag { color: var(--warn); font-weight: 600; }
+    .row { display: flex; align-items: center; gap: 6px; padding: 5px 8px; }
+    .row + .row { border-top: 1px solid var(--border); }
+    .row img { width: 26px; height: 26px; object-fit: contain; flex: none; }
+    .row .noimg { width: 26px; height: 26px; flex: none; }
+    .row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .row .name.tbd { color: var(--muted); font-style: italic; }
+    .row.win { background: rgba(140, 186, 17, .15); }
+    .row.win .name { font-weight: 700; }
+    .row.lose .name { color: var(--muted); }
+    .score { width: 30px; text-align: center; font-size: 18px; font-weight: 700; }
+    .btn {
+      background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 4px; font: inherit; cursor: pointer; padding: 4px 10px; white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) { border-color: var(--accent); }
+    .btn:disabled { opacity: .35; cursor: default; }
+    .btn.sq { width: 32px; height: 30px; padding: 0; font-size: 18px; font-weight: 700; }
+    .btn.small { font-size: 12px; padding: 1px 8px; }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #10130a; font-weight: 600; }
+    .btn.danger { color: var(--danger); }
+
+    .team-edit {
+      display: grid; grid-template-columns: 34px 1fr; gap: 6px 8px; align-items: center;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
+      padding: 8px; margin-bottom: 8px;
+    }
+    .team-edit img, .team-edit .noimg { width: 34px; height: 34px; object-fit: contain; grid-row: span 2; }
+    .team-edit .noimg { border: 1px dashed var(--border); border-radius: 4px; }
+    .line { display: flex; gap: 6px; min-width: 0; }
+    .seed { font-size: 11px; color: var(--muted); }
+    input[type=text], select {
+      background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 4px; font: inherit; padding: 5px 7px; min-width: 0;
+    }
+    input[type=text] { flex: 1; width: 100%; }
+    input[type=text].narrow { flex: none; width: 52px; text-align: center; }
+    select { flex: 1; }
+    label.field select { width: 100%; }
+    input[type=text]:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+    .hidden-file { display: none; }
+
+    label.field { display: block; margin-bottom: 12px; }
+    label.field > span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; }
+    .check { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; cursor: pointer; }
+    .check input { accent-color: var(--accent); }
+    .bo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+    .bo-grid label { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); gap: 4px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+    .hint { font-size: 12px; color: var(--muted); margin-top: 18px; }
+    .hint code { background: var(--panel2); padding: 1px 4px; border-radius: 3px; color: var(--text); white-space: nowrap; }
+    .hint.slot-hint { margin: -6px 0 12px; }
+
+    #linkStatus {
+      background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--border);
+      border-radius: 6px; padding: 8px 10px; margin-bottom: 12px;
+    }
+    #linkStatus.ok { border-left-color: var(--accent); }
+    #linkStatus.err { border-left-color: var(--danger); }
+    #linkTitle { font-weight: 600; overflow-wrap: anywhere; }
+    #linkDetail { font-size: 12px; color: var(--muted); }
+    #linkError { font-size: 12px; color: var(--danger); font-weight: 600; }
+
+    .toplinks { display: flex; align-items: center; gap: 8px; }
+    #overlayWarn { font-size: 12px; color: #fff; background: var(--danger); border-radius: 4px; padding: 4px 8px; margin-top: 6px; font-weight: 600; }
+    #champNote { font-size: 12px; margin-top: 8px; color: var(--muted); }
+    #champNote.err { color: var(--danger); font-weight: 600; }
+    #optionsBtn.active { background: var(--accent); border-color: var(--accent); color: #10130a; }
+    #onScreen { font-size: 12px; color: var(--muted); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .viewtoggle { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px; color: var(--muted); }
+    .viewtoggle .btn.active { background: var(--panel); border-color: var(--accent); color: var(--text); }
+    textarea {
+      width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 4px; font: inherit; padding: 5px 7px; resize: vertical;
+    }
+    textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+    .paste { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 8px; margin-bottom: 12px; }
+    .btn.next-on { background: var(--accent); border-color: var(--accent); color: #10130a; font-weight: 600; }
+    .match.upnext { border-color: var(--accent); }
+    .cmd { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+    .cmd > span { flex: none; width: 150px; font-size: 12px; color: var(--muted); }
+    .cmd input { font-size: 12px; }
+    .cmd-group { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 14px 0 6px; }
+
+    .override-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; font-size: 12px; color: var(--muted); }
+    .editor { padding: 8px; display: grid; gap: 6px; border-top: 1px solid var(--border); }
+    .editor .buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+
+    /* Look of the overlay: one color picker per color */
+    .look-colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 12px; margin-bottom: 10px; }
+    .look-colors label { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+    .look-colors input[type=color] {
+      flex: none; width: 38px; height: 28px; padding: 0 2px; border: 1px solid var(--border);
+      border-radius: 4px; background: var(--bg); cursor: pointer;
+    }
+
+    /* Rounds of matches: stacked in a narrow dock, side by side in a wide window (below) */
+    .lane + .lane, .round + .round { margin-top: 14px; }
+    .lane-title { display: none; }
+
+    /* ================= Wide window (Open Bracket Tool.bat, or a wide dock) ================= */
+    @media (min-width: 900px) {
+      body { font-size: 15px; }
+      header { padding: 10px 18px 0; }
+      h1 { font-size: 17px; }
+      .source, nav, .viewtoggle, #onScreen, #overlayWarn { max-width: 640px; }
+      .picker { flex-wrap: nowrap; max-width: 760px; }
+      .picker select { flex: 1 1 auto; }
+      main { max-width: none; padding: 16px 18px 24px; }
+
+      /* the forms: two columns side by side, each a readable width */
+      #settings.active, #link.active, #options.active {
+        display: grid; grid-template-columns: repeat(2, minmax(0, 620px)); gap: 0 36px; align-items: start;
+      }
+      .col-first { margin-top: 0 !important; }
+
+      /* Matches: each round is a column, upper and lower bracket on their own row */
+      .lane { display: flex; gap: 14px; align-items: flex-start; overflow-x: auto; padding-bottom: 6px; }
+      .lane + .lane { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 12px; }
+      .lane-title { display: block; flex: none; writing-mode: vertical-rl; transform: rotate(180deg);
+        font-size: 12px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+      .round { flex: 0 0 290px; min-width: 0; }
+      /* a long status moves to its own line instead of breaking the match name in two */
+      .round .match-head { flex-wrap: wrap; row-gap: 2px; }
+      .round .match-head > span { white-space: nowrap; }
+      .round .match-head > span:last-child { margin-left: auto; }
+      .round + .round { margin-top: 0; }
+      .round .round-title { margin-top: 0; }
+      .board-title { margin-bottom: 10px; }
+
+      /* Teams: cards side by side */
+      #teamList { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 8px; }
+      #teamList .team-edit { margin-bottom: 0; }
+      #teams .hint, #siteMatches .hint, .paste { max-width: 760px; }
+      .override-bar { max-width: 640px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="topline">
+      <h1>Bracket Tool</h1>
+      <span class="toplinks">
+        <span id="status">Connecting…</span>
+        <button class="btn small" id="optionsBtn" title="Champion banner, look of the overlay and Stream Deck links">Options</button>
+      </span>
+    </div>
+    <div class="source">
+      <button data-source="manual">Manual bracket</button>
+      <button data-source="site">start.gg / Challonge</button>
+      <button data-source="both" title="Rotate through manual and start.gg / Challonge brackets together">Both</button>
+    </div>
+    <div id="onScreen"></div>
+    <div id="overlayWarn" hidden></div>
+    <div class="viewtoggle" id="viewToggle" hidden>
+      <span>Edit:</span>
+      <button class="btn small" data-view="manual">Manual brackets</button>
+      <button class="btn small" data-view="site">start.gg / Challonge</button>
+    </div>
+    <div class="picker" id="manualPicker" hidden>
+      <select id="manualSel" aria-label="Manual bracket"></select>
+      <button class="btn sq" id="upManual" title="Move up the list (earlier in the rotation)" aria-label="Move up">▲</button>
+      <button class="btn sq" id="downManual" title="Move down the list (later in the rotation)" aria-label="Move down">▼</button>
+      <button class="btn" id="addManual" title="Add an empty bracket">+ New</button>
+      <button class="btn" id="copyManual" title="Add a copy of this bracket">Copy</button>
+      <button class="btn danger" id="removeManual">Remove</button>
+    </div>
+    <nav id="navManual">
+      <button data-tab="matches" class="active">Matches</button>
+      <button data-tab="teams">Teams</button>
+      <button data-tab="settings">Settings</button>
+    </nav>
+    <nav id="navSite" hidden>
+      <button data-tab="link" class="active">Bracket</button>
+      <button data-tab="siteMatches">Matches</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ================= Manual bracket ================= -->
+    <section id="matches"></section>
+
+    <section id="teams">
+      <div class="actions" style="margin-top:0;margin-bottom:10px">
+        <button class="btn" id="pasteOpen">Paste a team list…</button>
+      </div>
+      <div class="paste" id="pastePanel" hidden>
+        <label class="field">
+          <span>One team per line, in seed order (seed 1 first). Numbers like "1." in front are ignored.</span>
+          <textarea id="pasteText" rows="8" spellcheck="false" placeholder="Riverside HS&#10;Lakeview Academy&#10;Northgate HS&#10;..."></textarea>
+        </label>
+        <label class="check"><input type="checkbox" id="pasteCount" checked> Set the number of teams to the number of lines</label>
+        <label class="check"><input type="checkbox" id="pasteLogos" checked> Pick logos from the logos folder by name</label>
+        <div class="hint" id="pastePreview" style="margin-top:0"></div>
+        <div class="actions" style="margin-top:8px">
+          <button class="btn primary" id="pasteFill">Fill teams</button>
+          <button class="btn" id="pasteCancel">Cancel</button>
+        </div>
+      </div>
+      <div id="teamList"></div>
+      <div class="hint">
+        Enter the teams in seed order: seed 1 is the best team. The bracket is drawn from the seeds
+        (with 8 teams: 1 v 8, 4 v 5, 2 v 7, 3 v 6), so the top seeds can only meet late. If the number
+        of teams isn't 2, 4, 8, 16 or 32, the top seeds skip the first round.
+        Upload a logo or drop image files into the <code>logos</code> folder next to the server.
+      </div>
+    </section>
+
+    <section id="settings">
+     <div class="col">
+      <div class="two">
+        <label class="field">
+          <span id="teamCountLabel">Number of teams</span>
+          <input type="text" id="teamCount" inputmode="numeric" maxlength="2">
+        </label>
+        <label class="field">
+          <span>Bracket type</span>
+          <select id="type"></select>
+        </label>
+      </div>
+      <label class="field">
+        <span>Title shown on the overlay</span>
+        <input type="text" id="title" maxlength="60">
+      </label>
+      <div class="round-title">Match length</div>
+      <div class="bo-grid" id="boGrid"></div>
+      <div class="actions">
+        <button class="btn" id="resetScores">Reset all scores</button>
+        <button class="btn danger" id="clearAll">Clear teams &amp; scores</button>
+      </div>
+      <div class="hint" id="formatHint"></div>
+     </div>
+     <div class="col">
+      <div class="round-title col-first" style="margin-top:18px">Rotation (main overlay)</div>
+      <label class="check">
+        <input type="checkbox" id="manualRotateOn">
+        Rotate through the manual brackets instead of showing one
+      </label>
+      <label class="check">
+        <input type="checkbox" id="manualInRotation">
+        Include this bracket in the rotation
+      </label>
+      <label class="field">
+        <span>Seconds per bracket</span>
+        <select id="manualRotateSeconds">
+          <option value="10">10</option>
+          <option value="15">15</option>
+          <option value="20">20</option>
+          <option value="30">30</option>
+          <option value="45">45</option>
+          <option value="60">60</option>
+        </select>
+      </label>
+      <div class="hint" id="manualHint"></div>
+     </div>
+    </section>
+
+    <!-- ================= start.gg / Challonge ================= -->
+    <section id="link">
+     <div class="col">
+      <label class="field">
+        <span>Bracket slot</span>
+        <div class="line wrap">
+          <select id="slot"></select>
+          <button class="btn sq" id="upSlot" title="Move up the list (earlier in the rotation)" aria-label="Move up">▲</button>
+          <button class="btn sq" id="downSlot" title="Move down the list (later in the rotation)" aria-label="Move down">▼</button>
+          <button class="btn" id="addSlot">+ Add</button>
+          <button class="btn danger" id="removeSlot">Remove</button>
+        </div>
+      </label>
+      <div class="hint slot-hint" id="slotHint"></div>
+
+      <label class="field">
+        <span>Bracket link (start.gg or Challonge)</span>
+        <div class="line">
+          <input type="text" id="url" placeholder="https://www.start.gg/tournament/...  or  https://challonge.com/..." spellcheck="false">
+          <button class="btn primary" id="load">Load</button>
+        </div>
+      </label>
+
+      <div id="linkStatus">
+        <div id="linkTitle"></div>
+        <div id="linkDetail"></div>
+        <div id="linkError"></div>
+      </div>
+
+      <label class="field" id="pickField" hidden>
+        <span>Which bracket?</span>
+        <select id="pick"></select>
+      </label>
+     </div>
+     <div class="col">
+      <label class="field">
+        <span>Title on the overlay (blank = tournament name)</span>
+        <input type="text" id="siteTitle" maxlength="60">
+      </label>
+
+      <div class="two">
+        <label class="field">
+          <span>Rounds to show</span>
+          <select id="view">
+            <option value="auto">Auto (follows the event)</option>
+            <option value="4">Top 4</option>
+            <option value="8">Top 8</option>
+            <option value="16">Top 16</option>
+            <option value="32">Top 32</option>
+            <option value="all">Whole bracket</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Side</span>
+          <select id="side">
+            <option value="both">Winners + losers</option>
+            <option value="winners">Winners only</option>
+            <option value="losers">Losers only</option>
+          </select>
+        </label>
+      </div>
+
+      <label class="check">
+        <input type="checkbox" id="showPrefix">
+        Show team / sponsor tags in names
+      </label>
+
+      <button class="btn danger" id="clearLink">Clear bracket</button>
+
+      <div class="round-title" style="margin-top:18px">Rotation (main overlay)</div>
+      <label class="check">
+        <input type="checkbox" id="rotateOn">
+        Rotate through the brackets instead of showing one
+      </label>
+      <label class="check">
+        <input type="checkbox" id="inRotation">
+        Include this bracket in the rotation
+      </label>
+      <label class="field">
+        <span>Seconds per bracket</span>
+        <select id="rotateSeconds">
+          <option value="10">10</option>
+          <option value="15">15</option>
+          <option value="20">20</option>
+          <option value="30">30</option>
+          <option value="45">45</option>
+          <option value="60">60</option>
+        </select>
+      </label>
+     </div>
+    </section>
+
+    <section id="siteMatches">
+      <div class="override-bar">
+        <span id="overrideCount"></span>
+        <button class="btn danger small" id="clearOverrides">Clear all overrides</button>
+      </div>
+      <div id="siteMatchList"></div>
+      <div class="hint">
+        Override a match to type its names and scores yourself, for example when the site is wrong or behind.
+        An overridden match ignores the site until you remove the override. It does not move the winner into
+        the next match; override that match too if needed.
+        "Up next" marks a match on the overlay until it starts; click it again to remove the mark.
+      </div>
+    </section>
+
+    <!-- ================= Options (both sources) ================= -->
+    <section id="options">
+     <div class="col">
+      <div class="round-title"><span>Champion banner</span></div>
+      <label class="check">
+        <input type="checkbox" id="champOn">
+        Show the champion when a bracket is won
+      </label>
+      <label class="field">
+        <span>Big banner shows for (seconds), then a small tag stays in the corner</span>
+        <select id="champSeconds">
+          <option value="5">5</option>
+          <option value="10">10</option>
+          <option value="15">15</option>
+          <option value="20">20</option>
+          <option value="30">30</option>
+          <option value="60">60</option>
+        </select>
+      </label>
+      <div class="actions" style="margin-top:0">
+        <button class="btn" id="champReplay">Show the big banner again</button>
+        <button class="btn" id="champHide">Hide the big banner now</button>
+      </div>
+      <div id="champNote"></div>
+
+      <div class="round-title" style="margin-top:22px"><span>Look of the overlay</span></div>
+      <label class="field">
+        <span>Colors, message and corner logo</span>
+        <select id="lookFrom">
+          <option value="mine">Always the ones below (EsportsDash not needed)</option>
+          <option value="auto">From EsportsDash while it's running, otherwise the ones below</option>
+        </select>
+      </label>
+      <div class="actions" style="margin:0 0 6px">
+        <button class="btn" id="lookCopy" title="Take over the EsportsDash app's colors, message and corner logo once">Copy the look from EsportsDash</button>
+      </div>
+      <div class="hint" id="lookCopyNote" style="margin:0 0 12px" hidden></div>
+      <div class="look-colors" id="lookColors"></div>
+      <div class="actions" style="margin:0 0 14px">
+        <button class="btn small" id="lookReset">Default colors</button>
+      </div>
+      <label class="field">
+        <span>Message above the title (blank = none)</span>
+        <input type="text" id="lookMessage" maxlength="80" placeholder="e.g. RHS Esports">
+      </label>
+      <label class="field">
+        <span>Logo in the bottom right corner</span>
+        <div class="line">
+          <select id="lookLogo" aria-label="Corner logo"></select>
+          <button class="btn" id="lookUpload">Upload</button>
+        </div>
+      </label>
+      <div class="hint" id="lookNote" style="margin-top:0"></div>
+     </div>
+     <div class="col">
+      <div class="round-title col-first" style="margin-top:22px"><span>Stream Deck / Companion links</span></div>
+      <div class="hint" style="margin-top:0">
+        Stream Deck: use a "Website" action, paste a link and tick "GET request in background".
+        Bitfocus Companion: use the "Generic HTTP" connection with a GET action.
+        The tool must be running on the same PC.
+      </div>
+      <div id="cmdList"></div>
+     </div>
+    </section>
+  </main>
+
+  <input type="file" accept="image/*" class="hidden-file" id="fileInput">
+
+  <script>
+    const $ = sel => document.querySelector(sel);
+    const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+    let source = "manual"; // on the main overlay: "manual", "site" (start.gg / Challonge) or "both"
+    let view = "manual";   // what the dock is editing: "manual" or "site" (picked by hand while Both is on)
+    let connected = false;
+
+    function setStatus(text, isError) {
+      const el = $("#status");
+      el.textContent = text;
+      el.className = isError ? "err" : "";
+    }
+
+    async function post(path, body) {
+      const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      return r.json();
+    }
+
+    // ============================================================================
+    // Source switch + tabs
+    // ============================================================================
+    let currentTab = "matches";
+    function showTab(id) {
+      currentTab = id;
+      document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b.dataset.tab === id));
+      document.querySelectorAll("section").forEach(s => s.classList.toggle("active", s.id === id));
+      $("#optionsBtn").classList.toggle("active", id === "options");
+      if (id === "matches") renderMatches();
+      if (id === "siteMatches") renderSiteMatches(true);
+      if (id === "options") renderOptions();
+    }
+
+    // keepTab: stay on the tab that is open if it belongs to the side being edited
+    function showSource(keepTab) {
+      if (source !== "both") view = source;
+      document.querySelectorAll(".source button").forEach(b => b.classList.toggle("active", b.dataset.source === source));
+      $("#viewToggle").hidden = source !== "both";
+      document.querySelectorAll(".viewtoggle button").forEach(b => b.classList.toggle("active", b.dataset.view === view));
+      $("#navManual").hidden = view !== "manual";
+      $("#manualPicker").hidden = view !== "manual";
+      $("#navSite").hidden = view !== "site";
+      const tabsOfView = view === "manual" ? ["matches", "teams", "settings"] : ["link", "siteMatches"];
+      if (!(keepTab && (tabsOfView.includes(currentTab) || currentTab === "options"))) showTab(tabsOfView[0]);
+    }
+
+    document.querySelectorAll(".source button").forEach(b => b.addEventListener("click", async () => {
+      if (b.dataset.source === source || !connected) return;
+      source = b.dataset.source;
+      showSource(source === "both");
+      setStatus("Switching…");
+      try {
+        const data = await post("/api/source", { source });
+        takeDock(data);
+        takeManuals(data);
+        renderLink();
+        renderSiteMatches(true);
+        setStatus("Connected");
+      } catch { setStatus("Server not running", true); }
+    }));
+
+    document.querySelectorAll(".viewtoggle button").forEach(b => b.addEventListener("click", () => {
+      view = b.dataset.view;
+      showSource(false);
+    }));
+
+    document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => showTab(b.dataset.tab)));
+
+    // Options: a page of its own; clicking again goes back to the tab before
+    let tabBeforeOptions = "matches";
+    $("#optionsBtn").onclick = () => {
+      if (currentTab === "options") showTab(tabBeforeOptions);
+      else { tabBeforeOptions = currentTab; showTab("options"); }
+    };
+
+    // ============================================================================
+    // MANUAL BRACKET
+    // ============================================================================
+    let state = null;   // saved settings, teams, scores
+    let bracket = null; // who is in each match (worked out by the server)
+    let fmt = null;     // current bracket: rounds, matches, best-of groups
+    let types = [];     // bracket types for the dropdown
+    let minTeams = 2, maxTeams = 32;
+    let logos = [];
+
+    async function loadLogos() {
+      try {
+        logos = await (await fetch("/api/logos", { cache: "no-store" })).json();
+      } catch { logos = []; }
+    }
+
+    let saveTimer = null;
+    let saving = Promise.resolve();
+    function save(delay = 0) {
+      clearTimeout(saveTimer);
+      setStatus("Saving…");
+      saveTimer = setTimeout(sendSave, delay);
+    }
+
+    // Saves the open bracket. The state carries its id, so it lands on the right bracket
+    // even if another one is opened meanwhile.
+    let pendingSaves = 0; // saves sent but not answered yet
+    let saveGen = 0;      // goes up with every save, so a refresh that crossed a save is ignored
+    function sendSave() {
+      saveTimer = null;
+      const body = JSON.stringify(state);
+      pendingSaves++;
+      saveGen++;
+      saving = saving.then(async () => {
+          try {
+            const r = await fetch("/api/manual", { method: "POST", headers: { "Content-Type": "application/json" }, body });
+            if (!r.ok) throw new Error(await r.text());
+            const data = await r.json();
+            if (data.state.id !== state.id) { setStatus("Saved ✓"); return; } // another bracket is open now
+            // only take scores + bracket back so text boxes being typed in aren't disturbed
+            const formatChanged = data.format.id !== fmt.id;
+            state.scores = data.state.scores;
+            state.teamCount = data.state.teamCount;
+            state.type = data.state.type;
+            bracket = data.bracket;
+            fmt = data.format;
+            if (formatChanged) {
+              renderTeams();
+              renderSettings();
+            }
+            renderMatches();
+            setStatus("Saved ✓");
+          } catch (e) {
+            setStatus("Save failed – is the server running?", true);
+          } finally {
+            pendingSaves--;
+            saveGen++;
+          }
+      });
+      return saving;
+    }
+
+    // Changes made outside this dock (a Stream Deck button, another dock) are taken over
+    // from the regular refresh - but never while a change of ours is waiting or being saved,
+    // and never into a box that is being typed in.
+    function syncManual(data, genAtStart) {
+      if (!state || saveTimer || pendingSaves || genAtStart !== saveGen) return;
+      const typing = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) &&
+        document.activeElement.closest("#teams, #settings, #manualPicker");
+      const m = data.manual;
+      if (m.state.id !== state.id) {
+        if (typing) return;
+        loadManual(m); // the open bracket was changed (e.g. "next bracket" on a Stream Deck)
+        renderTeams();
+        renderSettings();
+        renderMatches();
+        renderManualPicker();
+        return;
+      }
+      const before = JSON.stringify([state.scores, state.upNext]);
+      if (before !== JSON.stringify([m.state.scores, m.state.upNext])) {
+        state.scores = m.state.scores;
+        state.upNext = m.state.upNext;
+        bracket = m.bracket;
+        renderMatches();
+      }
+    }
+
+    // Sends a change that is still waiting (e.g. a name being typed) and waits until every
+    // save is done. Used before another bracket is opened.
+    async function flushSave() {
+      if (saveTimer) {
+        clearTimeout(saveTimer);
+        sendSave();
+      }
+      await saving;
+    }
+
+    // ---------- Manual bracket picker (several stored brackets) ----------
+    let manuals = [];      // [{ id, label, inRotation }] from the server
+    let maxManuals = 12;
+    let manualRotate = { on: false, seconds: 20 };
+
+    function takeManuals(data) {
+      manuals = data.manuals || [];
+      maxManuals = data.maxManuals || maxManuals;
+      manualRotate = data.manualRotate || manualRotate;
+      renderManualPicker();
+      renderManualRotation();
+    }
+
+    // Rotation of the main overlay through the manual brackets (bottom of the Settings tab)
+    function renderManualRotation() {
+      if (!state) return;
+      $("#manualRotateOn").checked = manualRotate.on;
+      $("#manualInRotation").checked = state.inRotation !== false;
+      if (document.activeElement !== $("#manualRotateSeconds")) $("#manualRotateSeconds").value = manualRotate.seconds;
+      const turning = manuals.filter(m => m.inRotation).length;
+      $("#manualHint").innerHTML = (source === "both"
+        ? `"Both" is green: the main overlay rotates through every included manual and start.gg / Challonge bracket, ` +
+          `${manualRotate.seconds} seconds for each manual one. The rotation checkbox above is only used while "Manual bracket" is green.`
+        : manualRotate.on && turning > 1
+        ? `The main overlay is rotating through ${turning} manual brackets (while "Manual bracket" is green).`
+        : `The main overlay shows the bracket open here (while "Manual bracket" is green).`) +
+        ` This is manual bracket ${state.id}. For an OBS source that always shows this one, add ` +
+        `<code>?manual=${state.id}</code> to the end of the overlay URL.`;
+    }
+
+    $("#manualRotateOn").onchange = e => changeManuals({ rotate: { on: e.target.checked } });
+    $("#manualRotateSeconds").onchange = e => { e.target.blur(); changeManuals({ rotate: { seconds: Number(e.target.value) } }); };
+    $("#manualInRotation").onchange = e => {
+      state.inRotation = e.target.checked;
+      const m = manuals.find(x => x.id === state.id);
+      if (m) m.inRotation = state.inRotation; // so the hint counts it straight away
+      renderManualRotation();
+      save();
+    };
+
+    function loadManual(m) {
+      state = m.state;
+      bracket = m.bracket;
+      fmt = m.format;
+      types = m.types;
+      minTeams = m.minTeams;
+      maxTeams = m.maxTeams;
+    }
+
+    function renderManualPicker() {
+      const sel = $("#manualSel");
+      if (document.activeElement !== sel && state) {
+        sel.innerHTML = "";
+        manuals.forEach(m => sel.add(new Option(`${m.id}: ${m.label}`, m.id)));
+        sel.value = state.id;
+      }
+      $("#addManual").disabled = manuals.length >= maxManuals;
+      $("#copyManual").disabled = manuals.length >= maxManuals;
+      const at = state ? manuals.findIndex(m => m.id === state.id) : -1;
+      $("#upManual").disabled = at <= 0;
+      $("#downManual").disabled = at < 0 || at >= manuals.length - 1;
+    }
+
+    async function changeManuals(change) {
+      setStatus("Switching…");
+      await flushSave();
+      try {
+        const data = await post("/api/manuals", change);
+        takeDock(data);
+        loadManual(data.manual);
+        takeManuals(data);
+        renderTeams();
+        renderSettings();
+        renderMatches();
+        renderLink();
+        if (currentTab === "options") renderCommands();
+        setStatus("Connected");
+      } catch { setStatus("Server not running", true); }
+    }
+
+    $("#manualSel").onchange = e => { e.target.blur(); changeManuals({ select: Number(e.target.value) }); };
+    $("#upManual").onclick = () => changeManuals({ move: state.id, dir: -1 });
+    $("#downManual").onclick = () => changeManuals({ move: state.id, dir: 1 });
+    $("#addManual").onclick = () => changeManuals({ add: true });
+    $("#copyManual").onclick = () => changeManuals({ copy: state.id });
+    $("#removeManual").onclick = () => {
+      const m = manuals.find(x => x.id === state.id);
+      const last = manuals.length < 2;
+      if (!confirm(last
+        ? "Clear this bracket? It is the only one, so it is emptied instead of removed. Its teams and scores are deleted."
+        : `Remove bracket ${state.id} (${m ? m.label : ""})? Its teams and scores are deleted. This can't be undone.`)) return;
+      changeManuals({ remove: state.id });
+    };
+
+    // ---------- Matches tab ----------
+    function teamRow(m, i, id, disabled) {
+      const t = m["team" + i];
+      const cls = m.winner === i ? "win" : m.winner ? "lose" : "";
+      const img = t.logo ? `<img src="${esc(t.logo)}" alt="">` : `<span class="noimg"></span>`;
+      const name = t.name ? `<span class="name">${esc(t.name)}</span>` : `<span class="name tbd">TBD</span>`;
+      return `<div class="row ${cls}">
+        ${img}${name}
+        <button class="btn sq" data-score="${id}" data-team="${i - 1}" data-delta="-1" ${disabled || !t.score ? "disabled" : ""} aria-label="Remove a win">−</button>
+        <span class="score">${t.score}</span>
+        <button class="btn sq" data-score="${id}" data-team="${i - 1}" data-delta="1" ${disabled || m.winner ? "disabled" : ""} aria-label="Add a win">+</button>
+      </div>`;
+    }
+
+    // Puts rounds into lanes: one row each for the upper and lower bracket in a wide window.
+    // lanes = [{ title, rounds: [{ html }] }]; a narrow dock shows everything stacked as before.
+    function lanesHtml(lanes) {
+      const used = lanes.filter(l => l.rounds.length);
+      return used.map(l => `<div class="lane">${used.length > 1 ? `<div class="lane-title">${esc(l.title)}</div>` : ""}` +
+        l.rounds.map(r => `<div class="round">${r}</div>`).join("") + `</div>`).join("");
+    }
+
+    function renderMatches() {
+      if (!state || !bracket || !fmt) return;
+      const lanes = { w: { title: "Upper bracket", rounds: [] }, l: { title: "Lower bracket", rounds: [] } };
+      for (const round of fmt.rounds) {
+        let html = `<div class="round-title"><span>${esc(round.title)}</span><span>Best of ${state.bestOf[round.bo]}</span></div>`;
+        for (const md of round.matches) {
+          const m = bracket[md.id];
+          if (!m) continue;
+          const ready = m.team1.name && m.team2.name;
+          let status;
+          if (m.notNeeded) status = "Not needed";
+          else if (m.winner) status = `<span class="done">Final</span>`;
+          else if (ready) status = `First to ${m.winsNeeded}`;
+          else if (md.onlyIf) status = "Only if the lower bracket team wins";
+          else status = "Waiting for teams";
+          // "Up next" marks the match on the overlay until it starts
+          const next = state.upNext === md.id;
+          const nextBtn = next || (!m.winner && !m.notNeeded)
+            ? ` <button class="btn small ${next ? "next-on" : ""}" data-upnext="${md.id}" title="Mark this match Up Next on the overlay">Up next</button>` : "";
+          html += `<div class="match ${m.notNeeded ? "skipped" : ""} ${next ? "upnext" : ""}"><div class="match-head"><span>${esc(md.label)}</span><span>${status}${nextBtn}</span></div>
+            ${teamRow(m, 1, md.id, !ready)}${teamRow(m, 2, md.id, !ready)}</div>`;
+        }
+        // finals (Grand Final, 3rd Place) go at the end of the upper row
+        (round.side === "l" ? lanes.l : lanes.w).rounds.push(html);
+      }
+      $("#matches").innerHTML = `<div class="round-title board-title"><span>${esc(fmt.name)}</span></div>` +
+        lanesHtml([lanes.w, lanes.l]);
+    }
+
+    $("#matches").addEventListener("click", e => {
+      const n = e.target.closest("button[data-upnext]");
+      if (n) {
+        state.upNext = state.upNext === n.dataset.upnext ? "" : n.dataset.upnext;
+        renderMatches();
+        save();
+        return;
+      }
+      const b = e.target.closest("button[data-score]");
+      if (!b || b.disabled) return;
+      const id = b.dataset.score, t = +b.dataset.team, d = +b.dataset.delta;
+      state.scores[id][t] = Math.max(0, state.scores[id][t] + d);
+      // show the change right away, server confirms who advances
+      bracket[id]["team" + (t + 1)].score = state.scores[id][t];
+      renderMatches();
+      save();
+    });
+
+    // ---------- Teams tab ----------
+    function logoOptions(current) {
+      let opts = `<option value="">No logo</option>`;
+      let found = !current;
+      for (const l of logos) {
+        const sel = l.url === current ? "selected" : "";
+        if (sel) found = true;
+        opts += `<option value="${esc(l.url)}" ${sel}>${esc(l.name)}</option>`;
+      }
+      if (!found) opts += `<option value="${esc(current)}" selected>${esc(current)}</option>`;
+      return opts;
+    }
+
+    // The first match a seed plays in, e.g. "Upper Quarterfinal 2". A seed with a bye starts
+    // against the winner of an earlier match instead of against another seed.
+    function firstMatchOf(seedIndex) {
+      for (const r of fmt.rounds) {
+        for (const m of r.matches) {
+          if (m.a.seed === seedIndex || m.b.seed === seedIndex) {
+            const bye = m.a.seed === undefined || m.b.seed === undefined;
+            return m.label + (bye ? " (bye before it)" : "");
+          }
+        }
+      }
+      return "";
+    }
+
+    function renderTeams() {
+      $("#teamList").innerHTML = state.teams.slice(0, fmt.teams).map((t, i) => `
+        <div class="team-edit" data-i="${i}">
+          ${t.logo ? `<img src="${esc(t.logo)}" alt="">` : `<span class="noimg"></span>`}
+          <div class="line">
+            <input type="text" data-name="${i}" value="${esc(t.name)}" placeholder="Seed ${i + 1} team name" maxlength="60">
+          </div>
+          <div class="line">
+            <select data-logo="${i}" aria-label="Team ${i + 1} logo">${logoOptions(t.logo)}</select>
+            <button class="btn" data-upload="${i}">Upload</button>
+          </div>
+          <span></span><span class="seed">Seed ${i + 1} · ${esc(firstMatchOf(i))}</span>
+        </div>`).join("");
+    }
+
+    function refreshTeamLogo(i) {
+      const box = document.querySelector(`.team-edit[data-i="${i}"]`);
+      const old = box.firstElementChild;
+      const logo = state.teams[i].logo;
+      const el = document.createElement(logo ? "img" : "span");
+      if (logo) { el.src = logo; el.alt = ""; } else el.className = "noimg";
+      box.replaceChild(el, old);
+    }
+
+    $("#teamList").addEventListener("input", e => {
+      const i = e.target.dataset.name;
+      if (i === undefined) return;
+      state.teams[i].name = e.target.value;
+      save(400);
+    });
+
+    $("#teamList").addEventListener("change", e => {
+      const i = e.target.dataset.logo;
+      if (i === undefined) return;
+      state.teams[i].logo = e.target.value;
+      refreshTeamLogo(i);
+      save();
+    });
+
+    let uploadFor = null;
+    $("#teamList").addEventListener("click", e => {
+      const b = e.target.closest("button[data-upload]");
+      if (!b) return;
+      uploadFor = +b.dataset.upload;
+      $("#fileInput").value = "";
+      $("#fileInput").click();
+    });
+
+    $("#fileInput").addEventListener("change", async e => {
+      const file = e.target.files[0];
+      if (!file || uploadFor === null) return;
+      setStatus("Uploading logo…");
+      try {
+        const r = await fetch("/api/upload", {
+          method: "POST",
+          headers: { "X-Filename": encodeURIComponent(file.name) },
+          body: file
+        });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.error);
+        await loadLogos();
+        if (uploadFor === "look") { // corner logo on the Options page
+          sendLook({ logo: data.url });
+          return;
+        }
+        state.teams[uploadFor].logo = data.url;
+        renderTeams();
+        save();
+      } catch (err) {
+        setStatus("Upload failed: " + err.message, true);
+      }
+    });
+
+    // ---------- Paste a team list ----------
+    // Logos are matched by the words in the name: "Riverside HS" finds "Riverside High School.png".
+    // Words like HS, High School, Esports, Logo, No BG don't count, and a word may be cut short
+    // ("Richmon" matches "Richmond"). Every word of the team name has to be found in the file name;
+    // of the files that fit, the one with the fewest other words wins.
+    const LOGO_IGNORE = new Set(["hs", "high", "school", "schools", "esports", "esport", "e", "sports", "logo", "logos",
+      "no", "bg", "background", "black", "white", "letters", "transparent", "color", "colour", "the", "of", "and", "final"]);
+    const nameWords = s => String(s).toLowerCase().split(/[^a-z0-9]+/).filter(w => w && !LOGO_IGNORE.has(w));
+    const sameWord = (a, b) => a === b || (a.length >= 4 && b.length >= 4 && (a.startsWith(b) || b.startsWith(a)));
+
+    function matchLogo(name) {
+      const words = nameWords(name);
+      if (!words.length) return "";
+      let best = null;
+      for (const l of logos) {
+        const fileWords = nameWords(l.name.replace(/\.[a-z0-9]+$/i, ""));
+        if (!fileWords.length || !words.every(w => fileWords.some(f => sameWord(w, f)))) continue;
+        const extra = fileWords.filter(f => !words.some(w => sameWord(w, f))).length;
+        if (!best || extra < best.extra) best = { url: l.url, extra };
+      }
+      return best ? best.url : "";
+    }
+
+    // One name per line. A seed number in front ("1.", "1)", "Seed 1:") or in its own spreadsheet
+    // column is dropped; from a spreadsheet the first column with text is used.
+    function parseTeamList(text) {
+      return text.split(/\r?\n/).map(line => {
+        const cells = line.split("\t").map(c => c.trim()).filter(c => c && !/^(seed\s*)?\d+\.?$/i.test(c));
+        return (cells[0] || "").replace(/^(seed\s*)?\d+\s*[.):-]\s*/i, "").trim().slice(0, 60);
+      }).filter(Boolean);
+    }
+
+    function pastePreview() {
+      const names = parseTeamList($("#pasteText").value);
+      if (!names.length) { $("#pastePreview").textContent = ""; return; }
+      let text = `${names.length} team${names.length === 1 ? "" : "s"} found.`;
+      if (names.length > maxTeams) text += ` That is more than ${maxTeams}: only the first ${maxTeams} are used.`;
+      if ($("#pasteLogos").checked) {
+        const missing = names.slice(0, maxTeams).filter(n => !matchLogo(n));
+        text += missing.length ? ` No logo found for: ${missing.join(", ")}.` : " A logo was found for every team.";
+      }
+      $("#pastePreview").textContent = text;
+    }
+
+    $("#pasteOpen").onclick = () => {
+      $("#pastePanel").hidden = !$("#pastePanel").hidden;
+      if (!$("#pastePanel").hidden) { loadLogos().then(pastePreview); $("#pasteText").focus(); }
+    };
+    $("#pasteCancel").onclick = () => { $("#pastePanel").hidden = true; };
+    $("#pasteText").oninput = pastePreview;
+    $("#pasteLogos").onchange = pastePreview;
+
+    $("#pasteFill").onclick = () => {
+      const names = parseTeamList($("#pasteText").value).slice(0, maxTeams);
+      if (!names.length) { alert("Paste at least one team name first."); return; }
+      const setCount = $("#pasteCount").checked && names.length >= minTeams && names.length !== state.teamCount;
+      const anyScore = Object.values(state.scores).some(s => s[0] || s[1]);
+      let resetScores = false;
+      if (setCount) {
+        if (!confirm(`Fill ${names.length} teams and change the bracket to ${names.length} teams? Every score goes back to 0-0.`)) return;
+      } else if (anyScore) {
+        resetScores = confirm("Some matches already have scores. Reset every score to 0-0 as well?\n\nOK = reset scores, Cancel = keep them");
+      }
+      const useLogos = $("#pasteLogos").checked;
+      const filled = setCount ? names.length : state.teamCount;
+      for (let i = 0; i < filled; i++) {
+        const name = names[i] || "";
+        state.teams[i] = { name, logo: name && useLogos ? matchLogo(name) : name ? state.teams[i].logo : "" };
+      }
+      if (setCount) state.teamCount = names.length;
+      if (resetScores) for (const id in state.scores) state.scores[id] = [0, 0];
+      $("#pastePanel").hidden = true;
+      $("#pasteText").value = "";
+      $("#pastePreview").textContent = "";
+      renderTeams();
+      save();
+    };
+
+    // ---------- Settings tab ----------
+    const FORMAT_HINTS = {
+      single: "Winners move on automatically once they reach the wins needed (Bo3 = 2 wins, Bo5 = 3, Bo7 = 4). " +
+        "Lose once and you're out. If you correct an earlier score and a different team " +
+        "advances, the later matches it affects go back to 0-0.",
+      third: "Winners move on automatically once they reach the wins needed (Bo3 = 2 wins, Bo5 = 3, Bo7 = 4). " +
+        "Semifinal losers go to the 3rd Place match (needs at least 4 teams). If you correct an earlier score and a different team " +
+        "advances, the later matches it affects go back to 0-0.",
+      double: "Winners move on automatically once they reach the wins needed (Bo3 = 2 wins, Bo5 = 3, Bo7 = 4). " +
+        "A team that loses in the upper bracket drops to the lower bracket; a loss in the lower bracket knocks it out. " +
+        "If the lower bracket team wins the Grand Final, both teams have one loss and the Grand Final Reset decides the champion. " +
+        "If you correct an earlier score and a different team advances, the later matches it affects go back to 0-0."
+    };
+
+    function renderSettings() {
+      $("#type").innerHTML = types.map(f =>
+        `<option value="${esc(f.id)}" ${f.id === state.type ? "selected" : ""}>${esc(f.name)}</option>`).join("");
+      $("#teamCountLabel").textContent = `Number of teams (${minTeams}-${maxTeams})`;
+      if (document.activeElement !== $("#teamCount")) $("#teamCount").value = state.teamCount;
+      $("#title").value = state.title;
+      $("#boGrid").innerHTML = fmt.bestOf.map(([key, label]) => `
+        <label>${esc(label)}
+          <select data-bo="${esc(key)}">
+            ${[1, 3, 5, 7].map(n => `<option value="${n}" ${state.bestOf[key] === n ? "selected" : ""}>Best of ${n}</option>`).join("")}
+          </select>
+        </label>`).join("");
+      $("#formatHint").textContent = FORMAT_HINTS[state.type === "de" ? "double" : state.type === "se3" ? "third" : "single"];
+      renderManualRotation();
+    }
+
+    $("#type").addEventListener("change", e => {
+      const v = e.target.value;
+      if (v === state.type) return;
+      if (!confirm("Change the bracket type? Every score goes back to 0-0. Team names and logos stay.")) {
+        e.target.value = state.type;
+        return;
+      }
+      state.type = v;
+      save();
+    });
+
+    $("#teamCount").addEventListener("change", e => {
+      const n = parseInt(e.target.value, 10);
+      if (!(n >= minTeams && n <= maxTeams)) {
+        alert(`The number of teams has to be between ${minTeams} and ${maxTeams}.`);
+        e.target.value = state.teamCount;
+        return;
+      }
+      if (n === state.teamCount) { e.target.value = n; return; }
+      if (!confirm(`Change to ${n} teams? Every score goes back to 0-0. Team names and logos stay.`)) {
+        e.target.value = state.teamCount;
+        return;
+      }
+      state.teamCount = n;
+      e.target.value = n;
+      save();
+    });
+    $("#teamCount").addEventListener("keydown", e => { if (e.key === "Enter") e.target.blur(); });
+
+    $("#title").addEventListener("input", e => { state.title = e.target.value; save(400); });
+
+    $("#boGrid").addEventListener("change", e => {
+      const key = e.target.dataset.bo;
+      if (!key) return;
+      state.bestOf[key] = +e.target.value;
+      save();
+    });
+
+    $("#resetScores").addEventListener("click", () => {
+      if (!confirm("Reset every match score to 0-0? Team names and logos stay.")) return;
+      for (const id in state.scores) state.scores[id] = [0, 0];
+      save();
+    });
+
+    $("#clearAll").addEventListener("click", () => {
+      if (!confirm("Clear all teams, logos and scores? This can't be undone.")) return;
+      state.teams = state.teams.map(() => ({ name: "", logo: "" }));
+      for (const id in state.scores) state.scores[id] = [0, 0];
+      renderTeams();
+      save();
+    });
+
+    // ============================================================================
+    // START.GG / CHALLONGE
+    // ============================================================================
+    let slots = [];       // every linked bracket slot (from the server)
+    let site = null;      // the slot open in the dock - also what the main overlay shows
+    let rotate = { on: false, seconds: 20 };
+    let maxSlots = 12;
+    let submitError = ""; // error from the last Load click (e.g. a bad link)
+    let urlEdited = false;
+    let editingId = null; // match whose override editor is open
+
+    function ago(time) {
+      const s = Math.max(0, Math.round((Date.now() - time) / 1000));
+      return s < 60 ? s + "s ago" : Math.round(s / 60) + " min ago";
+    }
+
+    let champion = { on: true, seconds: 15 };
+    let onScreenChampion = ""; // champion of the bracket on the main overlay right now ("" = none)
+    function takeDock(data) {
+      slots = data.slots;
+      rotate = data.rotate;
+      maxSlots = data.maxSlots;
+      site = slots.find(s => s.id === data.selected) || slots[0];
+      champion = data.champion || champion;
+      onScreenChampion = data.onScreenChampion || "";
+      $("#onScreen").textContent = data.onScreen ? "On screen: " + data.onScreen : "";
+      $("#overlayWarn").textContent = data.overlayWarning || "";
+      $("#overlayWarn").hidden = !data.overlayWarning;
+      look = data.look || look;
+      lookColors = data.lookColors || lookColors;
+      if (currentTab === "options") { renderChampion(); renderLook(); }
+    }
+
+    // ---------- Bracket tab ----------
+    function renderLink() {
+      if (!site) return;
+      const c = site.config;
+      const focused = document.activeElement;
+
+      // Slots: several brackets can be loaded at once
+      const slotList = $("#slot");
+      if (focused !== slotList) {
+        slotList.innerHTML = "";
+        slots.forEach(s => slotList.add(new Option(`${s.id}: ${s.label || (s.config.url ? "Bracket" : "Empty")}`, s.id)));
+        slotList.value = site.id;
+      }
+      $("#addSlot").disabled = slots.length >= maxSlots;
+      const at = slots.indexOf(site);
+      $("#upSlot").disabled = at <= 0;
+      $("#downSlot").disabled = at >= slots.length - 1;
+      const turning = slots.filter(s => s.config.inRotation && s.loaded).length;
+      $("#slotHint").innerHTML = (source === "both"
+        ? `"Both" is green: the main overlay rotates through every included manual and start.gg / Challonge bracket, ` +
+          `${rotate.seconds} seconds for each linked one. The rotation checkbox below is only used while "start.gg / Challonge" is green.`
+        : rotate.on && turning > 1
+        ? `The main overlay is rotating through ${turning} brackets.`
+        : "The main overlay shows this bracket.") +
+        ` For an OBS source that always shows this one, add <code>?slot=${site.id}</code> to the end of the overlay URL.`;
+      $("#rotateOn").checked = rotate.on;
+      $("#inRotation").checked = c.inRotation;
+      if (focused !== $("#rotateSeconds")) $("#rotateSeconds").value = rotate.seconds;
+
+      // Don't overwrite a box while it is being typed in.
+      if (focused !== $("#url") && !urlEdited) $("#url").value = c.url;
+      if (focused !== $("#siteTitle")) $("#siteTitle").value = c.title;
+      if (focused !== $("#view")) $("#view").value = c.view;
+      if (focused !== $("#side")) $("#side").value = c.side;
+      $("#showPrefix").checked = c.showPrefix;
+      $("#clearLink").disabled = !c.url;
+
+      const pick = $("#pick");
+      $("#pickField").hidden = c.choices.length < 2;
+      if (focused !== pick) {
+        pick.innerHTML = "";
+        if (!c.groupId) pick.add(new Option("Choose a bracket…", ""));
+        c.choices.forEach(ch => pick.add(new Option(ch.label || "Bracket " + ch.id, ch.id)));
+        pick.value = c.groupId || "";
+      }
+
+      const error = submitError || site.error;
+      let title, detail = "";
+      if (!c.url) {
+        title = "No bracket loaded";
+        detail = "Paste a start.gg or Challonge bracket link above and click Load.";
+      } else if (!c.groupId) {
+        title = "Choose which bracket to show";
+      } else {
+        title = site.label || "Bracket";
+        if (site.loaded) {
+          detail = `${site.bracketType} · ${site.entrants} entrants · ${site.matchesDone}/${site.matchesTotal} matches done` +
+            ` · updated ${ago(site.lastUpdated)} (checks every ${site.refreshSeconds}s)`;
+        } else if (!error) {
+          detail = "Loading…";
+        }
+      }
+      $("#linkTitle").textContent = title;
+      $("#linkDetail").textContent = detail;
+      $("#linkError").textContent = error ? error + (site.loaded && !submitError ? " Showing the last data received." : "") : "";
+      $("#linkStatus").className = error ? "err" : site.loaded ? "ok" : "";
+    }
+
+    async function changeSite(settings) {
+      try {
+        const data = await post("/api/site", { slot: site.id, ...settings });
+        takeDock(data);
+        // data.error = the link was refused; site.error = it was accepted but couldn't be loaded
+        submitError = "url" in settings ? data.error || (site.error && !site.loaded ? site.error : "") : "";
+        renderLink();
+        renderSiteMatches(true);
+        setStatus("Connected");
+      } catch { setStatus("Server not running", true); }
+    }
+
+    async function loadLink() {
+      const link = $("#url").value.trim();
+      if (!link) return;
+      $("#load").disabled = true;
+      $("#load").textContent = "Loading…";
+      urlEdited = false;
+      editingId = null;
+      await changeSite({ url: link });
+      if (submitError) urlEdited = true; // keep the bad link in the box so it can be fixed
+      $("#load").disabled = false;
+      $("#load").textContent = "Load";
+    }
+
+    $("#load").onclick = loadLink;
+    $("#url").oninput = () => { urlEdited = true; };
+    $("#url").onkeydown = e => { if (e.key === "Enter") loadLink(); };
+    $("#pick").onchange = e => { if (e.target.value) { e.target.blur(); editingId = null; changeSite({ groupId: Number(e.target.value) }); } };
+    $("#siteTitle").onchange = e => changeSite({ title: e.target.value });
+    $("#view").onchange = e => { e.target.blur(); changeSite({ view: e.target.value }); };
+    $("#side").onchange = e => { e.target.blur(); changeSite({ side: e.target.value }); };
+    $("#showPrefix").onchange = e => changeSite({ showPrefix: e.target.checked });
+    $("#clearLink").onclick = () => { urlEdited = false; submitError = ""; editingId = null; $("#url").value = ""; changeSite({ url: "" }); };
+
+    // ---------- Slots and rotation ----------
+    async function changeSlots(change) {
+      urlEdited = false;
+      submitError = "";
+      editingId = null;
+      try {
+        takeDock(await post("/api/slots", change));
+        renderLink();
+        renderSiteMatches(true);
+        setStatus("Connected");
+      } catch { setStatus("Server not running", true); }
+    }
+
+    $("#slot").onchange = e => { e.target.blur(); changeSlots({ select: Number(e.target.value) }); };
+    $("#addSlot").onclick = e => { e.preventDefault(); changeSlots({ add: true }); };
+    $("#upSlot").onclick = e => { e.preventDefault(); changeSlots({ move: site.id, dir: -1 }); };
+    $("#downSlot").onclick = e => { e.preventDefault(); changeSlots({ move: site.id, dir: 1 }); };
+    $("#removeSlot").onclick = e => {
+      e.preventDefault();
+      if (site.config.url && !confirm(`Remove slot ${site.id} (${site.label || "bracket"})? Its link and overrides are forgotten.`)) return;
+      changeSlots({ remove: site.id });
+    };
+    $("#rotateOn").onchange = e => changeSlots({ rotate: { on: e.target.checked } });
+    $("#rotateSeconds").onchange = e => { e.target.blur(); changeSlots({ rotate: { seconds: Number(e.target.value) } }); };
+    $("#inRotation").onchange = e => changeSite({ inRotation: e.target.checked });
+
+    // ---------- Matches tab (hand overrides) ----------
+    function siteRow(name, score, cls) {
+      const n = name ? `<span class="name">${esc(name)}</span>` : `<span class="name tbd">TBA</span>`;
+      return `<div class="row ${cls}">${n}<span class="score">${esc(score)}</span></div>`;
+    }
+
+    function editorHtml(m) {
+      // start from the current override, or from what the site says
+      const o = m.override || {
+        name1: m.team1.name, name2: m.team2.name, score1: m.team1.score, score2: m.team2.score,
+        winner: m.team1.winner ? 1 : m.team2.winner ? 2 : 0
+      };
+      const line = n => `<div class="line">
+          <input type="text" data-f="name${n}" value="${esc(o["name" + n])}" placeholder="Name ${n}" maxlength="60">
+          <input type="text" class="narrow" data-f="score${n}" value="${esc(o["score" + n])}" placeholder="–" maxlength="3" aria-label="Score ${n}">
+        </div>`;
+      return `<div class="editor" data-editor="${esc(m.id)}">
+        ${line(1)}${line(2)}
+        <select data-f="winner" aria-label="Winner">
+          <option value="0" ${o.winner === 0 ? "selected" : ""}>No winner yet</option>
+          <option value="1" ${o.winner === 1 ? "selected" : ""}>Top one won</option>
+          <option value="2" ${o.winner === 2 ? "selected" : ""}>Bottom one won</option>
+        </select>
+        <div class="buttons">
+          <button class="btn primary" data-act="save">Save override</button>
+          ${m.override ? `<button class="btn danger" data-act="remove">Remove override</button>` : ""}
+          <button class="btn" data-act="cancel">Cancel</button>
+        </div>
+      </div>`;
+    }
+
+    // force = redraw even while an editor is open (after a click); the timer never forces,
+    // so typing in an editor is not interrupted by the 3 second refresh.
+    function renderSiteMatches(force) {
+      if (!site || (editingId !== null && !force)) return;
+      const count = Object.keys(site.config.overrides || {}).length;
+      $("#overrideCount").textContent = count ? `${count} match${count === 1 ? "" : "es"} overridden` : "No overrides";
+      $("#clearOverrides").disabled = !count;
+
+      if (!site.loaded) {
+        $("#siteMatchList").innerHTML = `<div class="hint" style="margin-top:0">Load a bracket on the Bracket tab first.</div>`;
+        return;
+      }
+      const lanes = { w: { title: "Winners side", rounds: [] }, l: { title: "Losers side", rounds: [] } };
+      for (const round of site.rounds) {
+        let html = `<div class="round-title"><span>${esc(round.title)}</span></div>`;
+        for (const m of round.matches) {
+          const o = m.override;
+          const t1 = o ? { name: o.name1, score: o.score1, winner: o.winner === 1 } : m.team1;
+          const t2 = o ? { name: o.name2, score: o.score2, winner: o.winner === 2 } : m.team2;
+          const decided = t1.winner || t2.winner;
+          const status = o ? `<span class="flag">Overridden</span>` : m.state === "done" ? `<span class="done">Final</span>` : m.state === "live" ? "Live" : "";
+          const next = site.config.upNext === m.id;
+          const nextBtn = next || m.state === "pending"
+            ? `<button class="btn small ${next ? "next-on" : ""}" data-act="upnext" title="Mark this match Up Next on the overlay">Up next</button>` : "";
+          html += `<div class="match ${o ? "overridden" : ""} ${next ? "upnext" : ""}" data-id="${esc(m.id)}">
+            <div class="match-head"><span>${esc(m.label)}</span><span>${status}
+              ${nextBtn}
+              <button class="btn small" data-act="edit">${o ? "Edit" : "Override"}</button></span></div>
+            ${siteRow(t1.name, t1.score, t1.winner ? "win" : decided ? "lose" : "")}
+            ${siteRow(t2.name, t2.score, t2.winner ? "win" : decided ? "lose" : "")}
+            ${editingId === m.id ? editorHtml(m) : ""}
+          </div>`;
+        }
+        // finals go at the end of the winners row
+        (round.side === "l" ? lanes.l : lanes.w).rounds.push(html);
+      }
+      $("#siteMatchList").innerHTML = lanesHtml([lanes.w, lanes.l]);
+    }
+
+    async function sendOverride(body) {
+      try {
+        takeDock(await post("/api/override", { slot: site.id, ...body }));
+        editingId = null;
+        renderSiteMatches(true);
+        setStatus("Saved ✓");
+      } catch { setStatus("Save failed – is the server running?", true); }
+    }
+
+    $("#siteMatchList").addEventListener("click", e => {
+      const b = e.target.closest("button[data-act]");
+      if (!b) return;
+      const id = b.closest(".match").dataset.id;
+      const act = b.dataset.act;
+      if (act === "upnext") changeSite({ upNext: site.config.upNext === id ? "" : id });
+      else if (act === "edit") { editingId = editingId === id ? null : id; renderSiteMatches(true); }
+      else if (act === "cancel") { editingId = null; renderSiteMatches(true); }
+      else if (act === "remove") sendOverride({ id, override: null });
+      else if (act === "save") {
+        const box = b.closest(".editor");
+        const f = name => box.querySelector(`[data-f="${name}"]`).value;
+        sendOverride({ id, override: { name1: f("name1"), name2: f("name2"), score1: f("score1"), score2: f("score2"), winner: Number(f("winner")) } });
+      }
+    });
+
+    $("#clearOverrides").addEventListener("click", () => {
+      if (!confirm("Remove every override? Those matches go back to what the site says.")) return;
+      sendOverride({ clear: true });
+    });
+
+    // ============================================================================
+    // OPTIONS: champion banner and Stream Deck / Companion links
+    // ============================================================================
+    function renderChampion() {
+      $("#champOn").checked = champion.on;
+      if (document.activeElement !== $("#champSeconds")) $("#champSeconds").value = champion.seconds;
+      $("#champReplay").disabled = $("#champHide").disabled = !champion.on;
+      const note = $("#champNote");
+      if (!champion.on) { note.textContent = ""; return; }
+      note.className = "";
+      note.textContent = onScreenChampion
+        ? `Champion of the bracket on screen: ${onScreenChampion}.`
+        : "The bracket on the main overlay has no champion yet, so there is no banner to show.";
+    }
+
+    async function changeChampion(change) {
+      try {
+        const data = await post("/api/champion", change);
+        takeDock(data);
+        renderChampion();
+        if (change.replay && !data.onScreenChampion) {
+          $("#champNote").className = "err";
+          $("#champNote").textContent = `Nothing to show: the bracket on screen (${data.onScreen || "?"}) has no champion yet. ` +
+            "The banner only shows for a finished bracket.";
+          setStatus("No champion on screen", true);
+          return;
+        }
+        setStatus(change.replay ? "Banner shown again ✓" : change.hide ? "Banner hidden ✓" : "Saved ✓");
+      } catch { setStatus("Server not running", true); }
+    }
+
+    $("#champOn").onchange = e => changeChampion({ on: e.target.checked });
+    $("#champSeconds").onchange = e => { e.target.blur(); changeChampion({ seconds: Number(e.target.value) }); };
+    $("#champReplay").onclick = () => changeChampion({ replay: true });
+    $("#champHide").onclick = () => changeChampion({ hide: true });
+
+    function cmdRow(label, path) {
+      const url = location.origin + path;
+      return `<div class="cmd"><span>${esc(label)}</span><input type="text" readonly value="${esc(url)}">` +
+        `<button class="btn small" data-copy>Copy</button></div>`;
+    }
+
+    function renderCommands() {
+      let html = `<div class="cmd-group">Main overlay</div>` +
+        cmdRow("Next bracket", "/cmd/next") +
+        cmdRow("Previous bracket", "/cmd/prev") +
+        cmdRow("Show manual", "/cmd/source/manual") +
+        cmdRow("Show start.gg", "/cmd/source/site") +
+        cmdRow("Show both (rotate)", "/cmd/source/both") +
+        cmdRow("Rotation on / off", "/cmd/rotate/toggle") +
+        `<div class="cmd-group">Champion banner</div>` +
+        cmdRow("Show banner again", "/cmd/champion/show") +
+        cmdRow("Hide banner", "/cmd/champion/hide");
+
+      if (state && fmt && bracket) {
+        html += `<div class="cmd-group">Manual bracket ${state.id}: ${esc(state.title || "Playoffs")}</div>` +
+          `<div class="hint" style="margin-top:0">These always change bracket ${state.id}, whichever bracket is open. ` +
+          `Top = the first team of the match, bottom = the second. "Up next" pressed again removes the mark.</div>`;
+        for (const round of fmt.rounds) {
+          for (const md of round.matches) {
+            const m = bracket[md.id];
+            const who = m && (m.team1.name || m.team2.name) ? ` (${m.team1.name || "TBD"} v ${m.team2.name || "TBD"})` : "";
+            const q = `bracket=${state.id}&match=${encodeURIComponent(md.id)}`;
+            html += `<div class="cmd-group" style="text-transform:none;letter-spacing:0">${esc(md.label + who)}</div>` +
+              cmdRow("Top team +1", `/cmd/score?${q}&team=1&add=1`) +
+              cmdRow("Top team −1", `/cmd/score?${q}&team=1&add=-1`) +
+              cmdRow("Bottom team +1", `/cmd/score?${q}&team=2&add=1`) +
+              cmdRow("Bottom team −1", `/cmd/score?${q}&team=2&add=-1`) +
+              cmdRow("Up next", `/cmd/upnext?${q}`);
+          }
+        }
+      }
+
+      if (site && site.loaded) {
+        html += `<div class="cmd-group">Up next: start.gg / Challonge slot ${site.id}</div>`;
+        for (const round of site.rounds) {
+          for (const m of round.matches) {
+            const who = m.team1.name || m.team2.name ? ` (${m.team1.name || "TBA"} v ${m.team2.name || "TBA"})` : "";
+            html += cmdRow(`${round.title === "Finals" ? "" : round.title + " – "}${m.label}${who}`.slice(0, 80), `/cmd/upnext?slot=${site.id}&match=${encodeURIComponent(m.id)}`);
+          }
+        }
+      }
+      $("#cmdList").innerHTML = html;
+    }
+
+    function renderOptions() {
+      renderChampion();
+      renderLook();
+      renderCommands();
+      loadLogos().then(renderLook); // a logo dropped into the folder shows up in the list
+    }
+
+    // ---------- Look of the overlay: colors, message, corner logo ----------
+    let look = null;       // { from, colors: { c1: "#rrggbb", ... }, message, logo } from the server
+    let lookColors = [];   // [[key, name, default color], ...]
+    let lookTimer = null;
+    let lookPending = {};  // changes not sent yet (a color being dragged, a message being typed)
+
+    function renderLook() {
+      if (!look) return;
+      const focused = document.activeElement;
+      if (focused !== $("#lookFrom")) $("#lookFrom").value = look.from;
+      const box = $("#lookColors");
+      if (box.children.length !== lookColors.length) {
+        box.innerHTML = lookColors.map(([key, name]) =>
+          `<label><input type="color" data-color="${esc(key)}"> ${esc(name)}</label>`).join("");
+      }
+      box.querySelectorAll("input[data-color]").forEach(inp => {
+        const key = inp.dataset.color;
+        if (inp !== focused && !(key in (lookPending.colors || {}))) inp.value = look.colors[key];
+      });
+      if (focused !== $("#lookMessage") && !("message" in lookPending)) $("#lookMessage").value = look.message;
+      const sel = $("#lookLogo");
+      if (focused !== sel) sel.innerHTML = logoOptions(look.logo);
+      $("#lookNote").innerHTML = (look.from === "auto"
+        ? "While the EsportsDash app is running, the overlay uses its colors, message and logo; when it isn't, the ones above. "
+        : "The overlay always uses the colors, message and logo above. ") +
+        `For the overlay in OBS, use the browser source URL <code>${esc(location.origin)}/overlay</code> (see README).`;
+    }
+
+    function sendLook(change, delay) {
+      // colors are merged so dragging two pickers quickly doesn't lose one
+      if (change.colors) change = { ...change, colors: { ...(lookPending.colors || {}), ...change.colors } };
+      lookPending = { ...lookPending, ...change };
+      clearTimeout(lookTimer);
+      setStatus("Saving…");
+      lookTimer = setTimeout(async () => {
+        const body = lookPending;
+        lookPending = {};
+        try {
+          takeDock(await post("/api/look", body));
+          setStatus("Saved ✓");
+        } catch { setStatus("Server not running", true); }
+      }, delay || 0);
+    }
+
+    $("#lookFrom").onchange = e => { e.target.blur(); sendLook({ from: e.target.value }); };
+    $("#lookColors").addEventListener("input", e => {
+      const key = e.target.dataset.color;
+      if (key) sendLook({ colors: { [key]: e.target.value } }, 250); // the overlay follows while dragging
+    });
+    $("#lookReset").onclick = () => {
+      if (!confirm("Put all six overlay colors back to the default colors?")) return;
+      lookPending = {};
+      sendLook({ reset: true });
+    };
+    $("#lookCopy").onclick = async () => {
+      const note = $("#lookCopyNote");
+      if (!confirm("Copy the colors, message and corner logo from the EsportsDash app? " +
+        "They replace the ones set here, and the overlay then always uses them (EsportsDash not needed).")) return;
+      clearTimeout(lookTimer);
+      lookPending = {};
+      $("#lookCopy").disabled = true;
+      setStatus("Copying…");
+      try {
+        const data = await post("/api/look/copy-dashboard", {});
+        await loadLogos();
+        takeDock(data);
+        renderLook();
+        note.hidden = false;
+        note.style.color = data.lookError ? "var(--danger)" : "";
+        note.textContent = data.lookError || data.lookNote;
+        setStatus(data.lookError ? "Not copied" : "Copied ✓", !!data.lookError);
+      } catch { setStatus("Server not running", true); }
+      $("#lookCopy").disabled = false;
+    };
+    $("#lookMessage").oninput = e => sendLook({ message: e.target.value }, 500);
+    $("#lookLogo").onchange = e => { e.target.blur(); sendLook({ logo: e.target.value }); };
+    $("#lookUpload").onclick = () => {
+      uploadFor = "look";
+      $("#fileInput").value = "";
+      $("#fileInput").click();
+    };
+
+    $("#cmdList").addEventListener("click", async e => {
+      const b = e.target.closest("button[data-copy]");
+      if (!b) return;
+      const input = b.previousElementSibling;
+      input.select();
+      let ok = false;
+      try { ok = document.execCommand("copy"); } catch { }
+      if (!ok && navigator.clipboard) { try { await navigator.clipboard.writeText(input.value); ok = true; } catch { } }
+      b.textContent = ok ? "Copied ✓" : "Select + Ctrl+C";
+      setTimeout(() => { b.textContent = "Copy"; }, 1500);
+    });
+    $("#cmdList").addEventListener("focusin", e => { if (e.target.tagName === "INPUT") e.target.select(); });
+
+    // ============================================================================
+    // Start-up and keeping in step with the server
+    // ============================================================================
+    async function start() {
+      try {
+        await loadLogos();
+        const data = await (await fetch("/api/state", { cache: "no-store" })).json();
+        source = data.source;
+        loadManual(data.manual);
+        takeManuals(data);
+        takeDock(data);
+        connected = true;
+        setStatus("Connected");
+        renderTeams();
+        renderSettings();
+        renderLink();
+        showSource(false);
+      } catch (e) {
+        // Retry until the server is up (e.g. OBS opened before the server was started)
+        setStatus("Server not running", true);
+        setTimeout(start, 3000);
+      }
+    }
+
+    // The linked bracket changes by itself (site updates), so its status is refreshed regularly.
+    setInterval(async () => {
+      if (!connected) return;
+      try {
+        const gen = saveGen;
+        const data = await (await fetch("/api/state", { cache: "no-store" })).json();
+        takeDock(data);
+        syncManual(data, gen); // scores / Up Next / open bracket changed by a Stream Deck
+        takeManuals(data); // names in the bracket list follow title / size changes
+        if (data.source !== source) { // changed by a Stream Deck
+          source = data.source;
+          showSource(true);
+          renderManualRotation();
+        }
+        renderLink();
+        renderSiteMatches(false);
+        if ($("#status").classList.contains("err")) setStatus("Connected");
+      } catch {
+        setStatus("Server not running", true);
+      }
+    }, 3000);
+
+    start();
+  </script>
+</body>
+</html>

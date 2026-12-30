@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <title>Bracket Tool</title>
+  <style>
+    /* The font is looked for next to this page first (from the Bracket Tool at /overlay, or in the
+       EsportsDash app's html folder if the page was copied there), then from the Bracket Tool server. */
+    @font-face {
+      font-family: 'Rajdhani';
+      src: url("fonts/Rajdhani/Rajdhani-Bold.ttf") format('truetype'),
+        url("http://127.0.0.1:8094/fonts/Rajdhani-Bold.ttf") format('truetype');
+      font-weight: bold;
+    }
+
+    @font-face {
+      font-family: 'Rajdhani';
+      src: url("fonts/Rajdhani/Rajdhani-Regular.ttf") format('truetype'),
+        url("http://127.0.0.1:8094/fonts/Rajdhani-Regular.ttf") format('truetype');
+      font-weight: normal;
+    }
+
+    @keyframes cardanimate {
+      0% {
+        clip-path: polygon(0% 0, 0 0%, 0% 100%, 0% 100%);
+        transform: translateX(30%);
+      }
+
+      100% {
+        clip-path: polygon(0% 0, 100% 0%, 100% 100%, 0% 100%);
+        transform: translateX(0%);
+      }
+    }
+
+    @keyframes fadeanimate {
+      0% {
+        opacity: 0;
+      }
+
+      100% {
+        opacity: 1;
+      }
+    }
+
+    @keyframes headeranimate {
+      0% {
+        transform: translateX(120%);
+      }
+
+      100% {
+        transform: translateX(0%);
+      }
+    }
+
+    @keyframes slideleft {
+      0% {
+        transform: translateX(100%);
+      }
+
+      100% {
+        transform: translateX(0px);
+      }
+    }
+
+    @keyframes livepulse {
+      0%, 100% {
+        box-shadow: 0 0 0 0 var(--live);
+      }
+
+      50% {
+        box-shadow: 0 0 calc(var(--u) * 0.5) 0 var(--live);
+      }
+    }
+
+    body {
+      /* Theme colors until the tool answers. Then the dock's Look colors (Options -> Look),
+         or the EsportsDash dashboard colors if the Look says so and the app is running. */
+      --c1: #000000; /* match card */
+      --c2: #ffffff; /* team name */
+      --c3: #8cba11; /* accent: winner, lines */
+      --c4: #1c1c1c; /* score box */
+      --c5: #ffffff; /* title + round names */
+      --c6: #8cba11; /* message above the title */
+      --live: #ff4040; /* match being played right now */
+
+      width: 1920px;
+      height: 1080px;
+      margin: 0px auto;
+      overflow: hidden;
+      background-color: rgba(0, 0, 0, 0); /* transparent: sits over the stream */
+      color: white;
+      font-family: 'Rajdhani', 'Segoe UI', sans-serif;
+      text-transform: uppercase;
+    }
+
+    /* Title block, top right. The bracket starts underneath it. */
+    .header {
+      position: absolute;
+      right: 40px;
+      top: 22px;
+      height: 110px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      text-align: right;
+    }
+
+    .info {
+      font-size: 30px;
+      line-height: 30px;
+      color: var(--c6);
+      white-space: nowrap;
+      animation: headeranimate 0.5s;
+      animation-fill-mode: backwards;
+      animation-delay: 1s;
+    }
+
+    .title {
+      font-size: 76px;
+      line-height: 76px;
+      font-weight: bold;
+      color: var(--c5);
+      white-space: nowrap;
+      animation: headeranimate 0.5s;
+      animation-fill-mode: backwards;
+      animation-delay: 1.2s;
+    }
+
+    /* The bracket. Everything in it is placed by the script (left / top / width):
+       one column per round, earliest round on the left, each match half way between the two
+       matches that feed it, joined by lines. Sizes all come from --u, the height of one team
+       row, which the script picks so the whole bracket fits the screen. */
+    .wrapper {
+      --u: 60px;
+      --font: 28px;
+      position: absolute;
+      left: 0px;
+      top: 0px;
+      width: 1920px;
+      height: 1080px;
+      font-size: var(--font);
+    }
+
+    /* Round name above a column */
+    .roundtitle {
+      position: absolute;
+      height: calc(var(--u) * 1.3);
+      line-height: calc(var(--u) * 1.3);
+      text-align: center;
+      white-space: nowrap;
+      font-size: 0.92em;
+      font-weight: bold;
+      letter-spacing: 0.03em;
+      color: var(--c5);
+      text-shadow: 0 0 4px rgba(0, 0, 0, 0.9), 0 0 2px rgba(0, 0, 0, 0.9); /* readable over video */
+      animation: fadeanimate 0.5s;
+      animation-fill-mode: backwards;
+      animation-delay: 0.9s;
+    }
+
+    /* One match: a card with two team rows. Every card is the same size. */
+    .match {
+      position: absolute;
+      height: calc(var(--u) * 2);
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      background-color: var(--c1);
+      border-left: calc(var(--u) * 0.12) solid var(--c3);
+      transition: opacity 0.3s;
+      animation: cardanimate 0.35s;
+      animation-fill-mode: backwards;
+    }
+
+    /* Grand final reset that won't be played */
+    .match.notneeded,
+    .roundtitle.notneeded {
+      opacity: 0;
+    }
+
+    .team {
+      flex: 1 1 0;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      color: var(--c2);
+      overflow: hidden;
+    }
+
+    .team + .team {
+      border-top: 1px solid rgba(255, 255, 255, 0.25);
+    }
+
+    .team.winner {
+      background-color: var(--c3);
+      color: var(--c1);
+    }
+
+    .teamlogo {
+      height: calc(var(--u) * 0.8);
+      width: calc(var(--u) * 0.8);
+      margin-left: calc(var(--u) * 0.2);
+      flex: none;
+      object-fit: contain;
+    }
+
+    .team.nologo .teamlogo {
+      display: none;
+    }
+
+    /* team name on the left... */
+    .teamname {
+      flex: 1 1 auto;
+      min-width: 0;
+      padding: 0 calc(var(--u) * 0.3);
+      text-align: left;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* not decided yet */
+    .team.tbd .teamname {
+      opacity: 0.55;
+    }
+
+    /* ...score on the right */
+    .teamscore {
+      flex: none;
+      width: calc(var(--u) * 1.5);
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.15em;
+      font-weight: bold;
+      background-color: var(--c4);
+      color: var(--c2);
+    }
+
+    .team.winner .teamscore {
+      color: var(--c3);
+    }
+
+    .teamscore.small {
+      font-size: 0.85em; /* "DQ" */
+    }
+
+    /* Match being played right now: red frame that pulses, and a LIVE tag on the corner */
+    .match.is-live {
+      outline: max(2px, calc(var(--u) * 0.07)) solid var(--live);
+      outline-offset: 1px;
+      animation: cardanimate 0.35s backwards, livepulse 1.6s ease-in-out 2s infinite;
+    }
+
+    .livetag {
+      display: none;
+      position: absolute;
+      right: calc(var(--u) * 1.6);
+      top: 0;
+      transform: translateY(-55%);
+      padding: 0 calc(var(--u) * 0.2);
+      font-size: max(9px, calc(var(--u) * 0.3));
+      line-height: 1.35;
+      font-weight: bold;
+      letter-spacing: 0.06em;
+      background-color: var(--live);
+      color: #ffffff;
+      z-index: 2;
+    }
+
+    .match.is-live .livetag {
+      display: block;
+    }
+
+    /* Match marked "Up Next" in the dock (while it hasn't started) */
+    .match.is-next {
+      outline: max(2px, calc(var(--u) * 0.07)) solid var(--c3);
+      outline-offset: 1px;
+    }
+
+    .nexttag {
+      display: none;
+      position: absolute;
+      right: calc(var(--u) * 1.6);
+      top: 0;
+      transform: translateY(-55%);
+      padding: 0 calc(var(--u) * 0.2);
+      font-size: max(9px, calc(var(--u) * 0.3));
+      line-height: 1.35;
+      font-weight: bold;
+      letter-spacing: 0.06em;
+      background-color: var(--c3);
+      color: var(--c1);
+      z-index: 2;
+    }
+
+    .match.is-next .nexttag {
+      display: block;
+    }
+
+    /* Champion: a big card when the bracket is won, then a small tag in the top left corner */
+    @keyframes champpop {
+      0% {
+        transform: scale(0.6);
+        opacity: 0;
+      }
+
+      70% {
+        transform: scale(1.04);
+        opacity: 1;
+      }
+
+      100% {
+        transform: scale(1);
+      }
+    }
+
+    .champ-big {
+      position: absolute;
+      left: 0px;
+      top: 0px;
+      width: 1920px;
+      height: 1080px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background-color: rgba(0, 0, 0, 0.65);
+      z-index: 10;
+    }
+
+    .champ-big.show {
+      display: flex;
+      animation: fadeanimate 0.4s;
+    }
+
+    .champ-card {
+      min-width: 900px;
+      max-width: 1600px;
+      box-sizing: border-box;
+      padding: 40px 70px 50px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      background-color: var(--c1);
+      border-left: 18px solid var(--c3);
+      animation: champpop 0.7s ease-out;
+    }
+
+    .champ-label {
+      font-size: 64px;
+      line-height: 64px;
+      font-weight: bold;
+      letter-spacing: 0.18em;
+      color: var(--c3);
+    }
+
+    .champ-logo {
+      height: 260px;
+      max-width: 520px;
+      object-fit: contain;
+    }
+
+    .champ-name {
+      max-width: 1460px;
+      font-size: 96px;
+      line-height: 100px;
+      font-weight: bold;
+      color: var(--c2);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .champ-sub {
+      font-size: 36px;
+      color: var(--c5);
+    }
+
+    .champ-small {
+      position: absolute;
+      left: 40px;
+      top: 40px;
+      height: 70px;
+      max-width: 900px;
+      display: none;
+      align-items: center;
+      background-color: var(--c3);
+      color: var(--c1);
+      z-index: 3;
+      animation: fadeanimate 0.5s;
+    }
+
+    .champ-small.show {
+      display: flex;
+    }
+
+    .champ-small .lbl {
+      height: 100%;
+      display: flex;
+      align-items: center;
+      padding: 0 18px;
+      font-size: 26px;
+      font-weight: bold;
+      letter-spacing: 0.1em;
+      background-color: var(--c1);
+      color: var(--c3);
+    }
+
+    .champ-small img {
+      height: 54px;
+      max-width: 120px;
+      margin-left: 14px;
+      object-fit: contain;
+    }
+
+    .champ-small .nm {
+      padding: 0 20px;
+      font-size: 36px;
+      font-weight: bold;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .champ-big img:not([src]),
+    .champ-small img:not([src]) {
+      display: none;
+    }
+
+    /* The lines that show where each winner goes */
+    .lines {
+      position: absolute;
+      left: 0px;
+      top: 0px;
+      overflow: visible;
+      pointer-events: none;
+      animation: fadeanimate 0.6s;
+      animation-fill-mode: backwards;
+    }
+
+    .lines path {
+      fill: none;
+      stroke: var(--c3);
+      stroke-linejoin: miter;
+    }
+
+    .footer {
+      position: fixed;
+      left: 0px;
+      top: 950px;
+      width: 1870px;
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: center;
+      padding: 25px;
+      z-index: -1;
+    }
+
+    .channel {
+      flex: 1 1 0;
+      height: 80px;
+      background-position: right;
+      background-size: contain;
+      background-repeat: no-repeat;
+      animation: slideleft 1s;
+      animation-fill-mode: backwards;
+      animation-delay: 1s;
+    }
+  </style>
+  <script>
+    // The Bracket Tool. This page normally shows whatever the dock is set to. Add ?slot=2 to
+    // the page address to always show linked bracket slot 2 instead, or ?manual=2 to always
+    // show manual bracket 2 (one OBS source per bracket).
+    const PAGE_OPTIONS = new URLSearchParams(window.location.search);
+    const SLOT = parseInt(PAGE_OPTIONS.get("slot"), 10) || 0;
+    const MANUAL = parseInt(PAGE_OPTIONS.get("manual"), 10) || 0;
+    // "page=7" tells the tool this page is the version 7 overlay, so the dock can warn when OBS
+    // still shows an older copy of this page.
+    const TOOL_URL = "http://127.0.0.1:8094/api/bracket?page=7" + (SLOT ? "&slot=" + SLOT : MANUAL ? "&manual=" + MANUAL : "");
+    // EsportsDash app (optional): its colors, message and logo when Options -> Look says so, and
+    // the fallback bracket when this page is kept in the app's folder.
+    const DASHBOARD = "http://localhost:8080";
+    const DASHBOARD_FILES = "http://localhost:8081/";
+
+    // Safety net: if the Bracket Tool isn't running, the EsportsDash app's own bracket
+    // (8 teams, single elimination) is shown instead. Wins needed to take a match there:
+    // add ?wins=3 to the page address for Bo5, ?wins=4 for Bo7.
+    const FALLBACK_WINS = parseInt(PAGE_OPTIONS.get("wins"), 10) || 2;
+    const FALLBACK_FEEDERS = { sfm1: ["qfm1", "qfm2"], sfm2: ["qfm3", "qfm4"], gf1m1: ["sfm1", "sfm2"] }; // [top row, bottom row]
+
+    // The part of the screen the bracket may use: the same margin left, right and bottom,
+    // and the title's height kept free at the top.
+    const AREA = { left: 40, top: 140, width: 1840, height: 900 };
+
+    // Sizes of the bracket parts, measured in team rows (1 = the height of one team row).
+    const CARD = 2;          // a match card: two team rows
+    const GAP = 0.4;         // smallest space between two cards in a column
+    const HEAD = 1.3;        // round name above a column
+    const SIDE_GAP = 0.9;    // between the winners bracket and the losers bracket
+    const FINAL_GAP = 1.7;   // between the final and the 3rd place / reset card (holds its name)
+    const JOIN = 0.7;        // space between columns, where the lines run
+    const MAX_ROW = 64;      // a team row is never taller than this (pixels)
+    const NAME_ROOM = 5;     // a card is never narrower than this many rows
+
+    let currentLayout = "";
+    let toolFailures = 0;
+    let everShown = false;
+
+    const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+    // Names are bold except for filler words, same as the other bracket overlays.
+    function highlightWords(name) {
+      const regex = /\b(gaming|team|e-?sports|house|academy|uni(?:versity)?|state|tech|and|the|of|eu)\b/gi;
+      return "<b>" + escapeHtml(name).replace(regex, "</b>$1<b>").replace(/&amp;|\|/g, "</b>$&<b>") + "</b>";
+    }
+
+    function matchElement(match, delay) {
+      const el = document.createElement("div");
+      el.className = "match";
+      el.dataset.match = match.id;
+      const team = n => `
+        <div class="team team${n} nologo">
+          <img class="teamlogo" alt="">
+          <span class="teamname"></span>
+          <span class="teamscore"></span>
+        </div>`;
+      el.innerHTML = `<span class="livetag">Live</span><span class="nexttag">Up Next</span>${team(1)}${team(2)}`;
+      el.style.animationDelay = delay.toFixed(2) + "s"; // staggered entrance
+      // a logo that fails to load is hidden instead of showing a broken picture
+      el.querySelectorAll(".teamlogo").forEach(img => img.addEventListener("error", () => img.parentElement.classList.add("nologo")));
+      return el;
+    }
+
+    // Works out where the matches of one side (winners or losers) go, top to bottom.
+    // Positions are counted in cards: 0 is the top.
+    //   - A match with no earlier match feeding it takes the next free line.
+    //   - A match fed by two matches sits half way between them, so spacing doubles each round.
+    //   - A match fed by one match, whose other team starts there after a bye, is drawn as if
+    //     the missing first-round match existed: a line is left empty for it and the match
+    //     sits half way between that empty line and its feeder (above it if the bye team is
+    //     on the top row, below if on the bottom row).
+    //   - A match fed by one match, whose other team drops in from the upper bracket, stays
+    //     level with its feeder (a straight line).
+    // Returns the positions and the number of lines needed.
+    function layoutSide(columns) {
+      const columnOf = new Map(), byId = new Map();
+      columns.forEach((c, i) => c.matches.forEach(m => { columnOf.set(String(m.id), i); byId.set(String(m.id), m); }));
+      // per team row: the feeding match if it is on screen in an earlier column of this side
+      const feeders = m => [0, 1].map(row => {
+        const id = (m.from || [])[row];
+        return id != null && columnOf.has(String(id)) && columnOf.get(String(id)) < columnOf.get(String(m.id)) ? String(id) : null;
+      });
+      const feedsSomething = new Set();
+      byId.forEach(m => feeders(m).forEach(id => id && feedsSomething.add(id)));
+
+      const y = new Map();
+      let lines = 0;
+      const place = m => {
+        const id = String(m.id);
+        if (y.has(id)) return y.get(id);
+        const [first, second] = feeders(m);
+        const entry = m.entry || [];
+        let pos;
+        if (first && second) pos = (place(byId.get(first)) + place(byId.get(second))) / 2;
+        else if (first) pos = entry[1] === "seed" ? (place(byId.get(first)) + lines++) / 2 : place(byId.get(first));
+        else if (second) pos = entry[0] === "seed" ? (lines++ + place(byId.get(second))) / 2 : place(byId.get(second));
+        else pos = lines++;
+        y.set(id, pos);
+        return pos;
+      };
+      // start from the last round and work back, so the tree is laid out in bracket order
+      for (let i = columns.length - 1; i >= 0; i--) {
+        columns[i].matches.forEach(m => { if (!feedsSomething.has(String(m.id))) place(m); });
+      }
+      return { y, lines };
+    }
+    // Builds the empty cards, the round names and the lines. Only runs when the set of matches
+    // on screen changes, so the entrance animation plays once instead of every refresh.
+    function buildLayout(data) {
+      const wrapper = document.querySelector(".wrapper");
+      wrapper.innerHTML = "";
+
+      const top = layoutSide(data.winners), bottom = layoutSide(data.losers);
+      const sides = (top.lines ? 1 : 0) + (bottom.lines ? 1 : 0);
+      const sideColumns = Math.max(data.winners.length, data.losers.length);
+      const columns = sideColumns + (data.finals.length ? 1 : 0);
+      if (!columns) return;
+
+      // ---- how big can a team row be so that everything fits? ----
+      const sideRows = n => (n ? HEAD + n * (CARD + GAP) - GAP : 0);
+      const bracketRows = sideRows(top.lines) + sideRows(bottom.lines) + (sides === 2 ? SIDE_GAP : 0);
+      const finalsRows = data.finals.length ? HEAD + data.finals.length * CARD + (data.finals.length - 1) * FINAL_GAP : 0;
+      const tallest = Math.max(bracketRows, finalsRows);
+      const u = Math.min(MAX_ROW, AREA.height / tallest, AREA.width / (columns * (NAME_ROOM + JOIN)));
+      const join = Math.max(22, JOIN * u);
+      // cards are as wide as the columns allow (so names fit), up to a sensible maximum
+      const cardWidth = Math.min(Math.max(u * 7.5, 320), (AREA.width + join) / columns - join);
+      // text: about half a row, but never tiny - a dense bracket fills its rows with text
+      const font = Math.min(u * 0.78, Math.max(13, u * 0.46));
+      wrapper.style.setProperty("--u", u.toFixed(2) + "px");
+      wrapper.style.setProperty("--font", font.toFixed(1) + "px");
+
+      const pitch = (CARD + GAP) * u; // from the top of one card to the top of the next
+      const cardHeight = CARD * u, headHeight = HEAD * u;
+      const startX = AREA.left + (AREA.width - (columns * (cardWidth + join) - join)) / 2;
+      const leftOf = column => startX + column * (cardWidth + join);
+      const startY = AREA.top + (AREA.height - tallest * u) / 2;
+
+      // top of the winners cards, and of the losers cards underneath them
+      const topHead = startY, topStart = topHead + headHeight;
+      const bottomHead = top.lines ? topStart + top.lines * pitch - GAP * u + SIDE_GAP * u : startY;
+      const bottomStart = bottomHead + headHeight;
+
+      const total = data.winners.concat(data.losers).reduce((n, c) => n + c.matches.length, 0) + data.finals.length;
+      const step = Math.min(0.12, 2.2 / Math.max(1, total));
+      let order = 0;
+      const placed = new Map(); // match id -> { left, top } once it is on screen
+
+      const addMatch = (m, left, y) => {
+        const el = matchElement(m, 1 + step * order++);
+        el.style.left = left.toFixed(1) + "px";
+        el.style.top = y.toFixed(1) + "px";
+        el.style.width = cardWidth.toFixed(1) + "px";
+        wrapper.appendChild(el);
+        placed.set(String(m.id), { left, top: y });
+      };
+      const addTitle = (text, left, y, forMatch) => {
+        const el = document.createElement("span");
+        el.className = "roundtitle";
+        el.textContent = text;
+        el.style.left = left.toFixed(1) + "px";
+        el.style.top = y.toFixed(1) + "px";
+        el.style.width = cardWidth.toFixed(1) + "px";
+        if (forMatch !== undefined) el.dataset.titleFor = forMatch; // hidden together with that match
+        wrapper.appendChild(el);
+      };
+
+      // ---- one column per round, round name above the column ----
+      const addSide = (cols, side, head, start) => cols.forEach((c, i) => {
+        addTitle(c.title, leftOf(i), head);
+        c.matches.forEach(m => addMatch(m, leftOf(i), start + side.y.get(String(m.id)) * pitch));
+      });
+      addSide(data.winners, top, topHead, topStart);
+      addSide(data.losers, bottom, bottomHead, bottomStart);
+
+      // ---- last column: the final, level with the middle of the matches that feed it
+      //      (between the two semifinals, or between the upper and the lower final).
+      //      A 3rd place match or grand final reset goes underneath with its own name. ----
+      if (data.finals.length) {
+        const left = leftOf(sideColumns);
+        const block = data.finals.length * cardHeight + (data.finals.length - 1) * FINAL_GAP * u;
+        const from = (data.finals[0].from || []).filter(id => id != null).map(String).filter(id => placed.has(id));
+        let y = from.length
+          ? from.reduce((sum, id) => sum + placed.get(id).top, 0) / from.length
+          : startY + headHeight + (tallest * u - headHeight - block) / 2;
+        y = Math.max(startY + headHeight, Math.min(y, AREA.top + AREA.height - block)); // keep it all on screen
+        data.finals.forEach((m, i) => {
+          const cardY = y + i * (cardHeight + FINAL_GAP * u);
+          // the final's name lines up with the other round names; the others sit on their card
+          addTitle(m.label, left, i === 0 && sides ? startY : cardY - headHeight, i === 0 ? undefined : m.id);
+          addMatch(m, left, cardY);
+        });
+      }
+
+      // ---- lines: out of the right side of a match, across, then up or down and into the
+      //      left side of the match its winner goes to ----
+      const everyMatch = data.winners.concat(data.losers).flatMap(c => c.matches).concat(data.finals);
+      let path = "";
+      for (const m of everyMatch) {
+        const to = placed.get(String(m.id));
+        for (const id of (m.from || []).filter(id => id != null).map(String)) {
+          const from = placed.get(id);
+          if (!from || from.left >= to.left) continue;
+          const bend = to.left - join / 2;
+          path += `M${(from.left + cardWidth).toFixed(1)} ${(from.top + cardHeight / 2).toFixed(1)}` +
+            `H${bend.toFixed(1)}V${(to.top + cardHeight / 2).toFixed(1)}H${to.left.toFixed(1)}`;
+        }
+      }
+      if (path) {
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("class", "lines");
+        svg.setAttribute("width", "1920");
+        svg.setAttribute("height", "1080");
+        svg.style.animationDelay = (1.3 + step * total).toFixed(2) + "s";
+        const line = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        line.setAttribute("d", path);
+        line.setAttribute("stroke-width", Math.max(2, u * 0.07).toFixed(1));
+        svg.appendChild(line);
+        wrapper.insertBefore(svg, wrapper.firstChild); // behind the cards
+      }
+    }
+
+    function fillMatch(match) {
+      const id = CSS.escape(String(match.id));
+      const el = document.querySelector(`.match[data-match="${id}"]`);
+      if (!el) return;
+      el.classList.toggle("notneeded", !!match.notNeeded);
+      el.classList.toggle("is-live", match.state === "live");
+      el.classList.toggle("is-next", !!match.upNext && match.state === "pending" && !match.notNeeded);
+      const title = document.querySelector(`.roundtitle[data-title-for="${id}"]`);
+      if (title) title.classList.toggle("notneeded", !!match.notNeeded);
+
+      [match.team1, match.team2].forEach((t, i) => {
+        const row = el.querySelector(".team" + (i + 1));
+        row.classList.toggle("winner", !!t.winner);
+        row.classList.toggle("tbd", !t.name);
+
+        const name = highlightWords(t.name || "TBD");
+        const nameEl = row.querySelector(".teamname");
+        if (nameEl.innerHTML !== name) nameEl.innerHTML = name;
+
+        const scoreEl = row.querySelector(".teamscore");
+        scoreEl.textContent = t.score;
+        scoreEl.classList.toggle("small", t.score.length > 1);
+
+        const logo = t.name ? t.logo || "" : "";
+        const img = row.querySelector(".teamlogo");
+        if (img.dataset.logo !== logo) {
+          img.dataset.logo = logo;
+          row.classList.toggle("nologo", !logo);
+          if (logo) img.src = logo; else img.removeAttribute("src");
+        }
+      });
+    }
+
+    function show(data) {
+      everShown = true;
+      const title = document.querySelector(".title");
+      if (title.textContent !== data.title) {
+        title.textContent = data.title;
+        // long titles shrink so they stay on one line
+        title.style.fontSize = data.title.length > 22 ? (76 * 22 / data.title.length).toFixed(0) + "px" : "";
+      }
+
+      const matches = data.winners.concat(data.losers).flatMap(c => c.matches).concat(data.finals);
+      // (data.key names the bracket, so switching to another bracket replays the entrance)
+      const layout = (data.key || "") + JSON.stringify([data.winners, data.losers].map(side => side.map(c => [c.title, c.matches.map(m => [m.id, m.from, m.entry])])).concat([data.finals.map(m => [m.id, m.from, m.label])]));
+      if (layout !== currentLayout) {
+        buildLayout(data);
+        currentLayout = layout;
+      }
+      matches.forEach(fillMatch);
+      updateChampion(data);
+    }
+
+    // ---- Champion banner ----
+    // The big card appears when a bracket's champion is decided while this page watches it
+    // (also when a rotating bracket comes round again after it was won off screen), or when
+    // "Show again" is pressed. A bracket that was already won when first seen (e.g. after OBS
+    // reloads the page) only gets the small corner tag.
+    const champSeen = new Map(); // bracket key -> champion name last seen ("" = none yet)
+    let champTimer = null, champBigKey = null, lastReplay = null, lastHide = null;
+
+    function closeChampion() {
+      clearTimeout(champTimer);
+      champBigKey = null;
+      document.querySelector(".champ-big").classList.remove("show");
+    }
+
+    function openChampion(champ, data, seconds) {
+      document.querySelector(".champ-name").textContent = champ.name;
+      document.querySelector(".champ-sub").textContent = data.title || "";
+      const img = document.querySelector(".champ-big img");
+      if (champ.logo) img.src = champ.logo; else img.removeAttribute("src");
+      const big = document.querySelector(".champ-big");
+      big.classList.remove("show");
+      void big.offsetWidth; // restart the entrance animation
+      big.classList.add("show");
+      champBigKey = data.key || "";
+      clearTimeout(champTimer);
+      champTimer = setTimeout(closeChampion, (seconds || 15) * 1000);
+    }
+
+    function updateChampion(data) {
+      const cb = data.championBanner || { on: false };
+      const champ = cb.on && data.champion && data.champion.name ? data.champion : null;
+      const key = data.key || "";
+      const prev = champSeen.get(key); // undefined = first time this bracket is seen
+      champSeen.set(key, champ ? champ.name : "");
+
+      const first = lastReplay === null;
+      const newReplay = !first && cb.replay && cb.replay !== lastReplay;
+      const newHide = !first && cb.hide && cb.hide !== lastHide;
+      lastReplay = cb.replay || 0;
+      lastHide = cb.hide || 0;
+
+      if (champBigKey !== null && champBigKey !== key) closeChampion(); // another bracket came on screen
+      if (!champ) closeChampion();
+      else if (newHide && (!newReplay || cb.hide > cb.replay)) closeChampion();
+      else if (newReplay || (prev !== undefined && prev !== champ.name)) openChampion(champ, data, cb.seconds);
+
+      // small tag in the corner while the bracket has a champion (not while the big card is up)
+      const small = document.querySelector(".champ-small");
+      small.classList.toggle("show", !!champ && champBigKey === null);
+      if (champ) {
+        small.querySelector(".nm").textContent = champ.name;
+        const simg = small.querySelector("img");
+        if ((simg.getAttribute("src") || "") !== (champ.logo || "")) {
+          if (champ.logo) simg.src = champ.logo; else simg.removeAttribute("src");
+        }
+      }
+    }
+
+    // ---- Safety net: the EsportsDash app's own bracket, in the shape show() expects ----
+    async function dashboardBracket() {
+      const d = await (await fetch(DASHBOARD + "/api/get-bracket", { cache: "no-store" })).json();
+      const score = t => Number(t && t.score) || 0;
+      const winnerOf = m => {
+        if (!m || !m.team1 || !m.team2) return 0;
+        const s1 = score(m.team1), s2 = score(m.team2);
+        return s1 >= FALLBACK_WINS && s1 > s2 ? 1 : s2 >= FALLBACK_WINS && s2 > s1 ? 2 : 0;
+      };
+
+      // The app has no 3rd place teams of its own: use the semifinal losers.
+      let third = d.b3m1 || {};
+      if (!(third.team1 && third.team1.name) && !(third.team2 && third.team2.name)) {
+        const loser = m => { const w = winnerOf(m); return w ? m["team" + (3 - w)] : null; };
+        const fill = (l, old) => (l ? { name: l.name, logo: l.logo, score: score(old) } : { name: "", logo: "", score: 0 });
+        third = { team1: fill(loser(d.sfm1), third.team1), team2: fill(loser(d.sfm2), third.team2) };
+      }
+
+      const match = (id, label, m) => {
+        m = m || {};
+        const w = winnerOf(m);
+        const blank = !score(m.team1) && !score(m.team2);
+        const team = (t, n) => ({ name: (t && t.name) || "", logo: (t && t.logo) || "", score: blank ? "" : String(score(t)), winner: w === n });
+        return { id, label, state: w ? "done" : "pending", from: FALLBACK_FEEDERS[id] || [], team1: team(m.team1, 1), team2: team(m.team2, 2) };
+      };
+      return {
+        title: typeof d.title === "string" && d.title ? d.title : "Playoffs",
+        winners: [
+          { title: "Quarterfinals", matches: [1, 2, 3, 4].map(n => match("qfm" + n, "Quarterfinal " + n, d["qfm" + n])) },
+          { title: "Semifinals", matches: [1, 2].map(n => match("sfm" + n, "Semifinal " + n, d["sfm" + n])) }
+        ],
+        losers: [],
+        finals: [match("gf1m1", "Grand Final", d.gf1m1), match("b3m1", "3rd Place", third)]
+      };
+    }
+
+    async function updateBracket() {
+      try {
+        const data = await (await fetch(TOOL_URL, { cache: "no-store" })).json();
+        toolFailures = 0;
+        if (data.look) { toolLook = data.look; applyLook(); }
+        show(data);
+        return;
+      } catch (e) {
+        toolFailures++;
+      }
+      // Bracket Tool not answering. Wait for a second miss before switching (unless nothing
+      // has been shown yet), so one hiccup doesn't swap the bracket on screen.
+      if (toolFailures < 2 && everShown) return;
+      try {
+        show(await dashboardBracket());
+      } catch (e) {
+        // the app isn't running either: keep showing what we have
+      }
+    }
+
+    // ---- Look: colors, the message above the title and the corner logo ----
+    // Set in the dock (Options -> Look). With "EsportsDash when it's running" the dashboard's
+    // colors, message and logo are used while the app runs, and the dock's when it doesn't.
+    let toolLook = null;      // from the Bracket Tool (null until it has answered)
+    let dashboardLook = null; // from the EsportsDash app (null when it isn't running)
+    let appliedLook = "";
+
+    function applyLook() {
+      const useDashboard = dashboardLook && !(toolLook && toolLook.from === "mine");
+      const mine = toolLook || { colors: {}, message: "", logo: "" };
+      const look = useDashboard
+        ? { colors: { ...mine.colors, ...dashboardLook.colors }, message: dashboardLook.message, logo: dashboardLook.logo || mine.logo }
+        : mine;
+      const key = JSON.stringify(look);
+      if (key === appliedLook) return;
+      appliedLook = key;
+      for (const [name, value] of Object.entries(look.colors || {})) {
+        if (value) document.body.style.setProperty("--" + name, value);
+      }
+      document.querySelector(".info").textContent = look.message || "";
+      document.querySelector(".channel").style.backgroundImage = look.logo ? `url("${look.logo}")` : "none";
+    }
+
+    async function updateTheme() {
+      if (toolLook && toolLook.from === "mine") { dashboardLook = null; applyLook(); return; }
+      try {
+        const abort = new AbortController();
+        setTimeout(() => abort.abort(), 2000);
+        const full = await (await fetch(DASHBOARD + "/getFullJson", { signal: abort.signal })).json();
+        const colors = full.general.color || {};
+        const dash = { colors: {}, message: "", logo: "" };
+        ["BGG_C1", "BGG_C2", "BGG_C3", "BGG_C4", "BGG_C5", "BGG_C6"].forEach((key, i) => {
+          if (colors[key] && colors[key].value) dash.colors["c" + (i + 1)] = colors[key].value;
+        });
+        dash.message = (full.general.text && full.general.text.Message && full.general.text.Message.value) || "";
+        const logo = full.general.file && full.general.file.BGG_L2;
+        if (logo && logo.value) dash.logo = DASHBOARD_FILES + logo.value;
+        dashboardLook = dash;
+      } catch (e) {
+        dashboardLook = null; // dashboard not running: the dock's look is used
+      }
+      applyLook();
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      updateTheme();
+      updateBracket();
+      setInterval(updateBracket, 2000); // local only; linked brackets are checked by the tool every 10 seconds
+      setInterval(updateTheme, 5000);
+    });
+  </script>
+</head>
+
+<body>
+  <div class="header">
+    <span class="info"></span>
+    <span class="title"></span>
+  </div>
+  <div class="wrapper"></div>
+  <div class="champ-small"><span class="lbl">Champion</span><img alt=""><span class="nm"></span></div>
+  <div class="champ-big">
+    <div class="champ-card">
+      <span class="champ-label">Champion</span>
+      <img class="champ-logo" alt="">
+      <span class="champ-name"></span>
+      <span class="champ-sub"></span>
+    </div>
+  </div>
+  <div class="footer">
+    <div class="channel"></div>
+  </div>
+</body>
+
+</html>

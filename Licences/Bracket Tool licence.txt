@@ -1,0 +1,25 @@
+Bracket Tool
+Copyright (c) 2026 Kevin Clevenger
+
+Licensed under the Creative Commons Attribution-NonCommercial 4.0
+International licence (CC BY-NC 4.0).
+Summary:  https://creativecommons.org/licenses/by-nc/4.0/
+Full text: the file "CC BY-NC 4.0 - full licence text.txt" in this folder.
+
+In plain words (the full licence text is what counts):
+  - You may use the tool for free, share it with other schools and coaches,
+    and change it for your own program.
+  - Give credit: keep this notice and Kevin Clevenger's name with it, and
+    say if you changed it.
+  - NonCommercial: you may not sell the tool, charge for copies or access to
+    it, or put it in a paid product or service. Schools using it for their
+    own streams and events is fine.
+  - No warranty: it is given as it is, and the author is not responsible
+    for any problem that comes from using it.
+
+This licence covers the tool's own files. It does not cover:
+  - node.exe: Node.js, under its own licence (see the Node.js file in this
+    folder);
+  - the Rajdhani font in overlay\fonts: SIL Open Font License (see the
+    Rajdhani file in this folder);
+  - team logos you add yourself (they belong to their schools).
